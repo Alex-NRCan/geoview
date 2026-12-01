@@ -375,6 +375,7 @@ _(Doc updates, demo cleanup, code organization)_
 
 _(Tests added, moved, removed, or reorganized)_
 
+- Automated the five Global panel shortcut checks: Details to GeoChart, Legend to Layers, Layers to Time Slider, Layers to Data Table, and configuration-disabled shortcuts. Navigation tests click localized, enabled shortcut buttons and verify the opened panel and selected fixture layer, with bounded selection waits and panel-state cleanup. The disabled Data Table shortcut test compares enabled/disabled fixtures and verifies that clicking the disabled control leaves both panels and table selection unchanged. Registered sequentially in the destination suites; navigation browser checks passed with app-bar and footer source panels, and the disabled shortcut passed with a footer source panel. Updated the manual index to 975 checks (80 automated, 168 candidates, 727 manual). Completed working-tree changes on `feat-tests-dec` (uncommitted).
 - Added automated `suite-data-table` test `testMapPanDoesNotRerenderDataTable` (DataTableTester): it verifies the map extent changes without rendering `DataTable` when **Filter to extent** is off, and that panning renders the table when the filter is on. The test restores the original map center and filter setting. Registered in the full suite (`getTestsTotalFinal` 16 → 17) and listed in the test catalog. It replaces the issue's timing-based fullscreen test proposal because the fullscreen mock does not resize the viewport and timing assertions are flaky ([Canadian-Geospatial-Platform/geoview#3730](https://github.com/Canadian-Geospatial-Platform/geoview/issues/3730)).
 - Added manual checks for unfocused touch panning, fullscreen fallback and short Data Table panels; adjusted the existing footer-scroll test to use the shared gap. Review follow-up: synchronized the release index to 950 checks (63 automated, 169 candidates, 718 manual) and audited all suite counts. The overlapping page-scroll-lock regression test is a TODO in the test catalog, pending the testing refactor. The full device/browser matrix remains unverified ([Canadian-Geospatial-Platform/geoview#3742](https://github.com/Canadian-Geospatial-Platform/geoview/issues/3742)).
 - Expanded WCAG checks for Ctrl+M panel/popover closure, modal/overlay and dropdown guards (fullscreen, legend fullscreen, lightbox, Export, data table, feature detail and Share isolation), stable Details query focus, nested Esc, return cancellation, Tab wrapping, and remembered sub-panel selection; linked map13 coverage and synchronized EN/FR guidance (#3694, PR #3751). Added a map14 companion for unattended Group 6 regressions covering per-viewer prompt actions, Settings, shortcuts, focus destinations, and footer Exit/reopen focus. Updated the manual checklist for Settings switch announcements, focused-map wheel zoom, non-modal pointer focus, Notifications dismissal focus, and static-map behavior; aligned app-bar Details testing with RT-10 Map 1 and documented duplicate Details normalization. Added manual checks distinguishing map clicks with and without Details on RT-10 Map 1 and RT-02 Map 1, and for hover preserving the crosshair while keyboard navigation is enabled (commit `3743e822d`). Click expectations reflect manual findings; the hover check has not been run manually. The index now has 975 checks (75 automated, 169 candidates, 731 manual).
@@ -447,10 +448,10 @@ _(Properties added, renamed, or with changed defaults)_
 
 | Metric        | Before | After |
 | ------------- | ------ | ----- |
-| Total tests   | 901    | 969   |
-| Automated (A) | 60     | 74    |
-| Candidate (C) | 169    | 169   |
-| Manual (M)    | 672    | 726   |
+| Total tests   | 901    | 975   |
+| Automated (A) | 60     | 80    |
+| Candidate (C) | 169    | 168   |
+| Manual (M)    | 672    | 727   |
 
 ## Notes for Release Notes Author
 
