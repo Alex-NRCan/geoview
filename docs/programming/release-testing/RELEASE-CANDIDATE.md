@@ -375,6 +375,7 @@ _(Doc updates, demo cleanup, code organization)_
 
 _(Tests added, moved, removed, or reorganized)_
 
+- Automated the four Global Language Switching checks with five sequential regressions: English/French UI inventories in both directions (`suite-map`), GeoCore name reloads (`suite-layer-functions`), and localized dates in Details and Time Slider. The UI inventory checks navigation and Settings/About/Export labels, configured core-panel tab labels, and actual button tooltips with exclusive page access. GeoCore checks replacement config identity plus synchronized runtime/store/DOM names; date checks keep the same feature and slider timestamps. Added reusable DOM helpers and private tester methods, restored incoming languages and panels, and enabled GeoCore reloads in the RT-01 language buttons. Focused browser checks passed for all five tests. Updated the release index to 975 checks (84 automated, 167 candidates, 724 manual). Completed working-tree changes on `feat-tests-dec` (uncommitted).
 - Automated the five Global panel shortcut checks: Details to GeoChart, Legend to Layers, Layers to Time Slider, Layers to Data Table, and configuration-disabled shortcuts. Navigation tests click localized, enabled shortcut buttons and verify the opened panel and selected fixture layer, with bounded selection waits and panel-state cleanup. The disabled Data Table shortcut test compares enabled/disabled fixtures and verifies that clicking the disabled control leaves both panels and table selection unchanged. Registered sequentially in the destination suites; navigation browser checks passed with app-bar and footer source panels, and the disabled shortcut passed with a footer source panel. Updated the manual index to 975 checks (80 automated, 168 candidates, 727 manual). Completed working-tree changes on `feat-tests-dec` (uncommitted).
 - Added automated `suite-data-table` test `testMapPanDoesNotRerenderDataTable` (DataTableTester): it verifies the map extent changes without rendering `DataTable` when **Filter to extent** is off, and that panning renders the table when the filter is on. The test restores the original map center and filter setting. Registered in the full suite (`getTestsTotalFinal` 16 → 17) and listed in the test catalog. It replaces the issue's timing-based fullscreen test proposal because the fullscreen mock does not resize the viewport and timing assertions are flaky ([Canadian-Geospatial-Platform/geoview#3730](https://github.com/Canadian-Geospatial-Platform/geoview/issues/3730)).
 - Added manual checks for unfocused touch panning, fullscreen fallback and short Data Table panels; adjusted the existing footer-scroll test to use the shared gap. Review follow-up: synchronized the release index to 950 checks (63 automated, 169 candidates, 718 manual) and audited all suite counts. The overlapping page-scroll-lock regression test is a TODO in the test catalog, pending the testing refactor. The full device/browser matrix remains unverified ([Canadian-Geospatial-Platform/geoview#3742](https://github.com/Canadian-Geospatial-Platform/geoview/issues/3742)).
@@ -449,9 +450,9 @@ _(Properties added, renamed, or with changed defaults)_
 | Metric        | Before | After |
 | ------------- | ------ | ----- |
 | Total tests   | 901    | 975   |
-| Automated (A) | 60     | 80    |
-| Candidate (C) | 169    | 168   |
-| Manual (M)    | 672    | 727   |
+| Automated (A) | 60     | 84    |
+| Candidate (C) | 169    | 167   |
+| Manual (M)    | 672    | 724   |
 
 ## Notes for Release Notes Author
 

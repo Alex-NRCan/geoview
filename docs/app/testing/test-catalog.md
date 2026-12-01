@@ -563,6 +563,10 @@ visibility and collapsed states of children `0`, `1`, and `2`.
 
 `testLegendToLayersShortcut` clicks the fixture's Legend settings shortcut and verifies that Layers opens with the correct layer selected. It restores the original panels and removes the fixture.
 
+`testGeocoreLanguageSwitch` reloads the bilingual commemorative GeoCore fixture through `setLanguage(language, true)`.
+It verifies English/French/English names agree across the runtime layer, legend store, and rendered Layers label,
+waiting for replacement configurations rather than accepting a stale loaded layer.
+
 #### 2.2.1 Layer Path Resolution
 
 [↑ Back to top](#table-of-contents)
@@ -690,6 +694,8 @@ visibility and collapsed states of children `0`, `1`, and `2`.
 | `testAppBarSelectTab`                  | test | Test app bar select tab                                                                      |
 | `testFooterBarCreateTab`               | test | Test footer bar create custom tab                                                            |
 | `testSetLanguage`                      | test | Test set language to French                                                                  |
+| `testLanguageSwitchUI('fr')`            | test | Switch English to French and verify the defined control/tab label inventory plus actual button tooltips. |
+| `testLanguageSwitchUI('en')`            | test | Switch French to English using the same inventory; restore the incoming language and remove the fixture. |
 | `testCreateAndSetBasemap`              | test | Test create and set basemap                                                                  |
 | `testNorthArrowRotationLCC`            | test | Test north arrow rotation in LCC projection for British Columbia                             |
 | `testNonQueryableLayerNotInDetails`    | test | Test non-queryable layer not in details after map click                                      |
@@ -905,6 +911,7 @@ its expected error. Finalizers restore the host width, map target, and usable vi
 | ---------------------------- | ---- | ---------------------------------------------------- |
 | `testClearAllHighlights`     | test | Test Clear all highlights on layer _{layerPath}_ ... |
 | `testPolygonFeatureDetailsTable` | test | Check polygon Details field labels, values, images, and map-configured date formatting using a temporary fixture... |
+| `testDateLanguageSwitch` | test | Keep a queried polygon feature selected while switching English/French/English; compare the rendered creation date with the selected locale's format. |
 | `testAirborneFeatureDetailsTable` | test | Check rendered Airborne WMS/WFS location, province, and string date fields; requires VPN and restores the map extent... |
 | `testCitiesFeatureDetailsTable` | test | Check rendered Cities WMS/WFS name and population using a temporary fixture... |
 | `testShowCoordinateInfoToggle` | test | Toggle coordinate information, check decimal and DMS values after map clicks, hide content while disabled, and re-enable for the latest location... |
@@ -987,6 +994,7 @@ its expected error. Finalizers restore the host width, map target, and usable vi
 | `testConstrainValues`                      | test | Test Time Slider prevents dual-handle overlap for discrete and continuous ranges...              |
 | `testWMSLayerLandcoverGroupDimensionFlags` | test | Test WMS Landcover group dimension flags are set in the store on the group and its sub-layers... |
 | `testLayersToTimeSliderShortcut` | test | Click the temporal layer's Layers shortcut and verify Time Slider opens with that layer selected; restore panels and remove the fixture. |
+| `testDateLanguageSwitch` | test | Switch English/French/English on the selected temporal fixture; verify thumb timestamps remain unchanged and accessible dates use the selected locale. |
 
 ---
 
