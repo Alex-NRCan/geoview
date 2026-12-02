@@ -9,6 +9,9 @@ Canonical sections (search the named heading and read only that section):
 Task routing: [test-suite.md](../ai/test-suite.md) → **Enforcement reminders**.
 
 - Custom in-browser framework, not Jest; do not change tests/core for ordinary feature tests.
+- Each Test Suite is associated with exactly one MapViewer. Tester functions must use their assigned
+  `getMapViewer()`, `getMapId()` and controller registry; never use `getApi()` to jump to another viewer,
+  or accept another map ID to inspect its state/UI. Put other-viewer coverage in that viewer's own suite.
 - Execute the subject in `callback` (return observations for `test()`, throw the expected error for `testError()`); put `Test.assert*` calls in `callbackAssert`, never in `callback`.
 - Use `callbackFinalize` for cleanup and use shared helpers/constants.
 - In tester-class test functions, include generous explanatory line comments throughout setup, execution, assertions and cleanup.
