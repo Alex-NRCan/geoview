@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>OSDP Integration - Canadian Geospatial Platform Viewer</title><link rel="shortcut icon" href="./favicon.ico"/><meta name="msapplication-TileColor" content="#da532c"/><meta name="msapplication-config" content="./img/browserconfig.xml"/><meta name="theme-color" content="#ffffff"/><meta name="msapplication-TileColor" content="#da532c"/><meta name="theme-color" content="#ffffff"/><link href="https://fonts.googleapis.com/css?family=Roboto|Montserrat:200,300,400,900|Merriweather" rel="stylesheet"/><link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons"/><link rel="stylesheet" href="css/style.css"/><script src="cgpv-main.js"></script></head><body><div id="page-header"></div><div><div class="back-to-main"><a href="./index.html?tab=specific-demos">← Back to Main</a></div><div class="demo-section"><h4>OSDP Integration</h4><p>Open Science Data Portal integration with GeoView.</p></div></div><div class="map-title-holder"><h4 id="HMap1">OSDP Integration</h4></div><div id="mapSection" style="display: grid; min-height: 700px"><div id="Map1" class="geoview-map" style="height: 100%" data-lang="fr" data-config="{
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>OSDP Integration - Canadian Geospatial Platform Viewer</title><link rel="shortcut icon" href="./favicon.ico"/><meta name="msapplication-TileColor" content="#da532c"/><meta name="msapplication-config" content="./img/browserconfig.xml"/><meta name="theme-color" content="#ffffff"/><meta name="msapplication-TileColor" content="#da532c"/><meta name="theme-color" content="#ffffff"/><link href="https://fonts.googleapis.com/css?family=Roboto|Montserrat:200,300,400,900|Merriweather" rel="stylesheet"/><link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons"/><link rel="stylesheet" href="css/style.css"/><script src="cgpv-main.js"></script></head><body><div id="page-header"></div><div><div class="back-to-main"><a href="./index.html?tab=specific-demos">← Back to Main</a></div><div class="demo-section"><h4>OSDP Integration</h4><p>Open Science Data Portal integration with GeoView.</p></div></div><div class="map-title-holder"><h4 id="HMap1">OSDP Integration</h4></div><div id="mapSection"><div id="Map1" class="geoview-map" style="height: 100%" data-lang="fr" data-config="{
         'map': {
           'interaction': 'dynamic',
           'viewSettings': {
@@ -74,7 +74,7 @@ function addLayers(layers) {
     cgpv.api.getMapViewer('Map1').layer.addGeoviewLayerByGeoCoreUUID(layer);
   });
 }
-            </pre></details></div><div style="display: flex; flex-direction: column; gap: 10px"><div class="selector"><select name="Select custom config" id="switchCustom" class="form-select"><option value="Airborne Radioactivity">Airborne Radioactivity</option><option value="IAAC">IAAC</option><option value="CESI">CESI</option><option value="DFO">DFO</option><option value="landCover">Land Cover 2010</option></select> <input id="layerUuidCustom" class="form-control"/></div><div><textarea id="layerUuidCustomEntries" cols="80" rows="25"></textarea></div><div><button class="btn btn-primary" id="addLayersCustom" title="Add entered Geocore UUID's to the map with a custom configuration (List of layer entries)">Add Layers With Custom Config</button><details><summary>Code</summary><pre>cgpv.api.getMapViewer('Map1').layer.addGeoviewLayerByGeoCoreUUID(uuid, customListOfLayerEntries);</pre></details></div></div></div></div><br/><br/><div class="demo-section"><h4>Current Stored Config</h4><div style="display: flex; gap: 20px; align-items: flex-start"><div><button class="btn btn-primary" id="refreshMap" title="Recreates the map using the config below, creating a new div if it has been deleted">Refresh map</button><details><summary>Code</summary><pre>
+            </pre></details></div><div style="display: flex; flex-direction: column; gap: 10px"><div class="selector"><select name="Select custom config" id="switchCustom" class="form-select"><option value="Airborne Radioactivity">Airborne Radioactivity</option><option value="IAAC">IAAC</option><option value="IAAC Full List">IAAC Full List</option><option value="CESI">CESI</option><option value="DFO">DFO</option><option value="landCover">Land Cover 2010</option></select> <input id="layerUuidCustom" class="form-control"/></div><div><textarea id="layerUuidCustomEntries" cols="80" rows="25"></textarea></div><div><button class="btn btn-primary" id="addLayersCustom" title="Add entered Geocore UUID's to the map with a custom configuration (List of layer entries)">Add Layers With Custom Config</button><details><summary>Code</summary><pre>cgpv.api.getMapViewer('Map1').layer.addGeoviewLayerByGeoCoreUUID(uuid, customListOfLayerEntries);</pre></details></div></div></div></div><br/><br/><div class="demo-section"><h4>Current Stored Config</h4><div style="display: flex; gap: 20px; align-items: flex-start"><div><button class="btn btn-primary" id="refreshMap" title="Recreates the map using the config below, creating a new div if it has been deleted">Refresh map</button><details><summary>Code</summary><pre>
             async function refreshMap() {
               try {
                 // Remove the map
@@ -356,6 +356,19 @@ cgpv.api.getMapViewer('Map1').replaceMapConfigLayerNames(pairs, mapConfig, true)
           },
         ],
         IAAC: 'f4c51eaa-a6ca-48b9-a1fc-b0651da20509',
+        IAACFullList: 'f4c51eaa-a6ca-48b9-a1fc-b0651da20509',
+        IAACFullListConfig: [
+          {
+            entryType: 'group',
+            layerName: 'IAAC Projects',
+            initialSettings: {
+              states: {
+                legendCollapsed: true,
+                visible: false,
+              },
+            },
+          },
+        ],
         IAACConfig: [
           {
             entryType: 'group',

@@ -88,7 +88,7 @@ Lorsque vous focalisez la carte avec la touche de **tabulation**, son lien d'év
 
 <img src="{{assetsURL}}/img/guide/navigation/crosshair.svg" alt="Pointeur en croix affiché au centre de la carte pour la navigation au clavier" style="width: 90%; height: 100px;"/>
 
-Lorsque le focus est dans un visualiseur dynamique, **Ctrl+M** (**Cmd+M** sur macOS) focalise la carte et active le pointeur en croix. Ce raccourci ferme les panneaux de la barre latérale, dont Détails, et les panneaux des commandes de navigation, sans fermer les panneaux du pied de page. Il est sans effet lorsqu’une boîte de dialogue est ouverte.
+Lorsque le focus est dans un visualiseur dynamique, **Ctrl+M** (**Cmd+M** sur macOS) focalise la carte et active le pointeur en croix. Au besoin, la page défile pour afficher la carte. Ce raccourci ferme les panneaux de la barre latérale, dont Détails, et les panneaux des commandes de navigation, sans fermer les panneaux du pied de page. Il est sans effet lorsqu’une boîte de dialogue est ouverte.
 
 Utilisez les touches **fléchées** pour déplacer la carte et les touches **+** et **-** ou **Ctrl+Flèche haut** / **Ctrl+Flèche bas** pour faire un zoom avant ou arrière. Appuyez sur **Maj.+Flèche haut** / **Maj.+Flèche bas** pour augmenter ou diminuer la distance de déplacement de la carte à chaque touche fléchée. Appuyez sur **Entrée** pour sélectionner un élément pris en charge sous le pointeur en croix et en voir les données dans le panneau **Détails**.
 
@@ -127,7 +127,7 @@ La carte n'est pas pleinement conforme au niveau AA des Règles pour l'accessibi
 ### Utilisateurs au clavier
 
 - Les panneaux délimitent la navigation par **Tab/Maj.+Tab**. **Échap** ferme le panneau le plus interne contenant le focus et revient normalement à la commande associée ; les requêtes au pointeur en croix utilisent le retour décrit ci-dessus.
-- En mode plein écran, la touche Échap permet de quitter le mode plein écran plutôt que de fermer les panneaux qui ont été ouverts. Le focus reste sur une commande visible ou revient au bouton plein écran si la commande qui avait le focus disparaît.
+- En mode plein écran, la touche Échap permet de quitter le mode plein écran plutôt que de fermer les panneaux qui ont été ouverts. Si un outil de dessin ou de mesure est actif avec la navigation au clavier ou le pointeur en croix, le focus revient à la carte et le pointeur en croix est activé. Sinon, le focus reste sur une commande visible ou revient au bouton plein écran si la commande qui avait le focus disparaît.
 - En plein écran, la touche Tab peut passer aux commandes masquées du navigateur ; continuez d'appuyer sur Tab pour revenir à la carte ou appuyez sur Échap pour quitter le plein écran.
 - Dans un panneau latéral, appuyez sur **Tab** jusqu’à ce que sa zone de contenu défilante reçoive le focus, puis utilisez les touches **fléchées** pour la faire défiler. Le défilement reste dans le panneau lorsqu’il atteint le haut ou le bas.
 - Le mouvement de la souris ne désactive pas la navigation au clavier ; les panneaux normaux conservent leurs limites de navigation au clavier tout en permettant une interaction volontaire avec les commandes à l'extérieur.
@@ -322,6 +322,7 @@ Permet de rechercher des endroits au Canada. Si vous cliquez sur l'icône de gé
 
 - Pour chaque résultat, vous voyez le nom (mot clé en gras), la province et la catégorie (lac, ville, village, etc.) de l’emplacement.
 - Si vous cliquez sur un résultat, ses coordonnées s’afficheront, et un zoom sera fait sur la carte à cet endroit.
+- Utilisez Tab et Maj+Tab pour parcourir les commandes de recherche et les résultats, puis appuyez sur Entrée pour zoomer sur l’emplacement ciblé.
 
 **Recherche par RTA :** La **région de tri d’acheminement (RTA)** est un moyen de désigner une zone géographique avec les trois premiers caractères du code postal canadien. Tous les codes postaux ayant les trois mêmes premiers caractères constituent une **RTA**.
 
@@ -702,11 +703,11 @@ _N.B. : Selon différents facteurs, certaines options sont désactivées ou pré
 | Interrupteur                                                                                                                               | Filtrer la carte              | Appliquer les filtres à la carte.                                                                                                                  |
 | Interupteur                                                                                                                                | Afficher/masquer les filtres  | Basculer entre l'affichage et le masquage des filtres de colonnes.                                                                                 |
 | <img src="{{assetsURL}}/img/guide/datatable/filter_clear.svg" alt="Une icône représentant la fonction « Effacer les filters »" />          | Effacer les filters           | Effacer tout les filtres de colonnes de la table.                                                                                                  |
-| <img src="{{assetsURL}}/img/guide/datatable/column_show.svg" alt="Une icône représentant la fonction « Afficher/masquer les colonnes »" /> | Afficher/masquer les colonnes | Choisir les colonnes visibles et épingler des colonnes à gauche ou à droite du tableau.                                                            |
+| <img src="{{assetsURL}}/img/guide/datatable/column_show.svg" alt="Une icône représentant la fonction « Afficher/masquer les colonnes »" /> | Afficher/masquer les colonnes | Choisir les colonnes visibles.                                                                                                                   |
 | <img src="{{assetsURL}}/img/guide/datatable/density.svg" alt="Une icône représentant la fonction « Densité »" />                           | Changer la densité            | Modifier la hauteur des lignes du tableau de données.                                                                                              |
 | <img src="{{assetsURL}}/img/guide/datatable/export.svg" alt="Une icône représentant la fonction « Télécharger »" />                        | Télécharger                   | Télécharger le tableau en format CSV ou GeoJSON. Pourrait échouer sur un appareil mobile en raison des restrictions de téléchargement de fichiers. |
 
-Les trois premières colonnes du tableau de données sont **Icône**, **Zoom** et **Détails**. Les autres colonnes varient selon la couche sélectionnée.
+Les trois premières colonnes du tableau de données sont **Icône**, **Zoom** et **Détails**. Elles restent fixes à gauche lors du défilement horizontal. Les autres colonnes varient selon la couche sélectionnée et ne peuvent pas être épinglées.
 
 En plus de parcourir les données, vous pouvez :
 
@@ -715,7 +716,6 @@ En plus de parcourir les données, vous pouvez :
 
 Cliquez sur l'icône d'actions <img src="{{assetsURL}}/img/guide/datatable/column_action.svg" alt="Une icône représentant la fonction Actions de colonne" /> à côté du titre de colonne pour voir le menu déroulant des actions de colonne :
 
-- Épingler des colonnes à gauche <img src="{{assetsURL}}/img/guide/datatable/pin_left_25.svg" alt="Une icône représentant la fonction Épingler à gauche" /> ou à droite <img src="{{assetsURL}}/img/guide/datatable/pin_right_25.svg" alt="Une icône représentant la fonction Épingler à droite" /> du tableau.
 - Filtrer les colonnes par numéro, texte ou date (si la configuration le permet). Pour effacer les filtres, utiliser <img src="{{assetsURL}}/img/guide/datatable/filter_clear.svg" alt="Une icône représentant la fonction Effacer les filters" />.
 - Afficher ou masquer des colonnes en cliquant sur l'icône _Cacher colonne_ <img src="{{assetsURL}}/img/guide/datatable/column_hide_25.svg" alt="Une icône représentant la fonction Cacher colonne" />.
 - Parcourir le tableau avec le clavier.

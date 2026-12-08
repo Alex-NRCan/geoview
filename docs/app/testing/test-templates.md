@@ -4,6 +4,10 @@ This document provides copy-paste templates for every test category in the GeoVi
 
 For the general guide on creating tests (tester class, suite class, registration, HTML config), see [Creating Custom Tests](./creating-tests.md).
 
+> **Comments are required.** The templates show structure only and keep comments minimal. A real test must add
+> `//` comments that explain each setup block and each group of assertions. `test.addStep()` messages do not
+> count as comments. See [Comment the Test Logic](./creating-tests.md#comment-the-test-logic).
+
 ## Test Classification
 
 Before writing a test, classify it into one of these groups:
@@ -19,17 +23,17 @@ Before writing a test, classify it into one of these groups:
 
 | Category            | Tester Class         | Suite Class             | Execution Pattern               |
 | ------------------- | -------------------- | ----------------------- | ------------------------------- |
-| **Layer Lifecycle** | `LayerTester`        | `suite-layer`           | Mixed parallel + sequential     |
-| **Layer Functions** | `LayerTester`        | `suite-layer-functions` | Mixed parallel + sequential     |
+| **Layer Lifecycle** | `LayerTester`        | `suite-layer`           | Parallel                        |
+| **Layer Functions** | `LayerTester`        | `suite-layer-functions` | Sequential                      |
 | **Layer Query**     | `LayerTester`        | `suite-layer-functions` | Sequential (changes zoom)       |
 | **Legend**          | `LegendTester` (new) | `suite-legend` (new)    | Guarded (`legend` tab required) |
 
 ### Group 3 — Map (state, projection, interaction)
 
-| Category                     | Tester Class      | Suite Class        | Execution Pattern                     |
-| ---------------------------- | ----------------- | ------------------ | ------------------------------------- |
-| **Map Interaction / UI**     | `MapTester`       | `suite-map`        | Complex mixed; UI checks last         |
-| **Map Config**               | `MapConfigTester` | `suite-map-config` | Sequential `await`                   |
+| Category                 | Tester Class      | Suite Class        | Execution Pattern             |
+| ------------------------ | ----------------- | ------------------ | ----------------------------- |
+| **Map Interaction / UI** | `MapTester`       | `suite-map`        | Complex mixed; UI checks last |
+| **Map Config**           | `MapConfigTester` | `suite-map-config` | Sequential `await`            |
 
 ### Group 4 — Component Panels (footer bar tabs, app bar features)
 
@@ -49,8 +53,8 @@ Before writing a test, classify it into one of these groups:
 
 ### Group 6 — A11Y and UX (keyboard accessibility and cross-panel interactions)
 
-| Category              | Tester Class   | Suite Class     | Execution Pattern                     |
-| --------------------- | -------------- | --------------- | ------------------------------------- |
+| Category             | Tester Class                      | Suite Class     | Execution Pattern                     |
+| -------------------- | --------------------------------- | --------------- | ------------------------------------- |
 | **Keyboard / Focus** | `A11yUxTester`, `A11yEntryTester` | `suite-a11y-ux` | Sequential on the dedicated suite map |
 
 > **Choosing the right group:** Pure function with no side effects → Group 1. Adds/removes/queries a layer → Group 2. Changes map state or tests map-scoped UI → Group 3. Tests a dedicated Details or Data Table panel suite → Group 4. Tests a plugin package → Group 5. Tests keyboard focus or cross-panel accessibility/UX → Group 6.
@@ -569,7 +573,7 @@ await whenThisThen(
 - Tests that modify shared map state (zoom, projection, center) → run **sequentially** via `await`
 - Pure function tests and config validation → run in **parallel** via `Promise.all()`
 - Query tests → run **after** all parallel tests (they change zoom)
-- Tests that mutate page-level state shared by every map (e.g. window scroll) → `await this.waitForPageExclusivity()` in the suite first. "Run all" launches every map's suites in parallel, so such tests pass alone but fail beside other maps. Only one suite per page may use it.
+- Tests that mutate page-level state shared by every map (e.g. window scroll) → settle this suite's parallel work, then `await this.lockPageExclusivityForSuiteExecution()`. Multiple suites can request the lock; new launches wait, and ownership is automatically released after suite finalization, including on failure.
 
 ### Race Conditions with Layer Removal
 

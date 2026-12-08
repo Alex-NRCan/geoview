@@ -60,8 +60,7 @@
             'viewSettings': {
               'projection': 3978,
               'initialView': { 'zoomAndCenter': [10, [-75.7, 45.4]] },
-              'initialClickCoordinate': [ -79.74557060486308,
-        43.570667474941246]
+              'initialClickCoordinate': [ -75.65, 45.45]
             },
             'basemapOptions': { 'basemapId': 'transport', 'shaded': true, 'labeled': true },
             'listOfGeoviewLayerConfig': [
@@ -75,7 +74,7 @@
           'appBar': { 'tabs': { 'core': ['details'] } },
           'footerBar': { 'tabs': { 'core': [] } },
           'theme': 'geo.ca'
-        }"></div><h5>Map 6 — Rotation Disabled (enableRotation: false)</h5><p>Rotation is disabled via viewSettings. Rotation button should not render even though listed in navBar. Shift+drag should not rotate.</p><div id="map6" class="geoview-map" data-lang="en" data-config="{
+        }"></div><h5>Map 6 — Rotation Disabled (enableRotation: false)</h5><p>Rotation is disabled via viewSettings. Rotation button should not render even though listed in navBar. Alt+Shift+drag and pinch should not rotate, including after a projection change.</p><div id="map6" class="geoview-map" data-lang="en" data-config="{
           'map': {
             'viewSettings': { 'projection': 3978, 'initialView': { 'zoomAndCenter': [4, [-90, 60]] }, 'enableRotation': false },
             'basemapOptions': { 'basemapId': 'transport', 'shaded': true, 'labeled': true },
@@ -86,7 +85,7 @@
               }
             ]
           },
-          'navBar': ['zoom', 'rotation', 'home'],
+          'navBar': ['zoom', 'rotation', 'home', 'projection'],
           'appBar': { 'tabs': { 'core': ['legend'] } },
           'footerBar': { 'tabs': { 'core': [] } },
           'theme': 'geo.ca'

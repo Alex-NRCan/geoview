@@ -42,7 +42,7 @@
         }"></div><button type="button" class="collapsible">Map 1 — Configuration Snippet</button><pre id="map1CS" class="panel"></pre><button type="button" class="collapsible">Map 2 — Configuration Snippet</button><pre id="map2CS" class="panel"></pre></div><script src="codedoc.js"></script><script>insertPageHeader();
 
       function switchLang(mapId, lang) {
-        cgpv.api.getMapViewer(mapId).setLanguage(lang);
+        cgpv.api.getMapViewer(mapId).setLanguage(lang, true);
       }
 
       function showMsg(mapId, type) {

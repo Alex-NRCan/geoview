@@ -88,7 +88,7 @@ When you focus the map using **Tab**, its skip link, or **Ctrl+M**, a crosshair 
 
 <img src="{{assetsURL}}/img/guide/navigation/crosshair.svg" alt="Crosshair marker displayed in the center of the map for keyboard navigation" style="width: 90%; height: 100px;"/>
 
-With focus inside a dynamic viewer, **Ctrl+M** (**Cmd+M** on macOS) focuses the map and activates the crosshair. It closes Side Bar panels, including Details, and navigation control panels, but leaves footer panels open. It does nothing while a dialog is open.
+With focus inside a dynamic viewer, **Ctrl+M** (**Cmd+M** on macOS) focuses the map and activates the crosshair. If needed, the page scrolls to bring the map into view. It closes Side Bar panels, including Details, and navigation control panels, but leaves footer panels open. It does nothing while a dialog is open.
 
 Use the **arrow** keys to move the map and **+** / **-** keys or **Ctrl+Up** / **Ctrl+Down** to zoom in and out. Press **Shift+Up** / **Shift+Down** to increase or decrease how far the map pans with each arrow key press. Press **Enter** to select a supported feature under the crosshair and display its associated data in the **Details** panel.
 
@@ -127,7 +127,7 @@ This map is not fully compliant with Web Content Accessibility Guidelines (WCAG)
 ### Keyboard Users
 
 - Panels provide Tab/Shift+Tab boundaries. **Esc** closes the innermost panel containing focus and normally returns to its associated control; crosshair queries use the return described above.
-- In full-screen mode, the Esc key will exit full-screen rather than close any panels that have been opened. Focus stays on a visible control, or returns to the full-screen button if the control that had focus disappears.
+- In full-screen mode, the Esc key will exit full-screen rather than close any panels that have been opened. If drawing or measurement is active with keyboard navigation or the crosshair, focus returns to the map and the crosshair is activated. Otherwise, focus stays on a visible control, or returns to the full-screen button if the control that had focus disappears.
 - In full screen, Tab can move into your browser's hidden controls; keep pressing Tab to return to the map, or press Esc to exit full screen.
 - In a side panel, press **Tab** until its scrollable content area has focus, then use the **arrow** keys to scroll. Scrolling stays within the panel at its top and bottom edges.
 - Mouse movement does not turn keyboard navigation off; normal panels keep their keyboard boundaries while allowing deliberate pointer interaction elsewhere.
@@ -323,6 +323,7 @@ The geolocator component functions to allow users to search for places in Canada
 
 - each search result consists of: location name (with keyword highlighted), location province, and location category (lake, city, town, etc.)
 - click on any individual result to mark its coordinates and zoom the map to center around this location
+- Use Tab and Shift+Tab to move through the search controls and results, then press Enter to zoom to the focused location.
 
 **FSA search**: A **forward sortation area (FSA)** is a way to designate a geographical area based on the first three characters in a Canadian postal code. All postal codes that start with the same three characters are considered an **FSA**.
 
@@ -703,11 +704,11 @@ _Note: Some options may not be available or are preselected depending on various
 | Switch                                                                                                                  | Filter map        | Apply filters to the map.                                                                                            |
 | Switch                                                                                                                  | Show/Hide filters | Toggle to show or hide columns filters.                                                                              |
 | <img src="{{assetsURL}}/img/guide/datatable/filter_clear.svg" alt="An icon representing the Clear Filters function" />  | Clear filters     | Clear all data table columns filters.                                                                                |
-| <img src="{{assetsURL}}/img/guide/datatable/column_show.svg" alt="An icon representing the Display Columns function" /> | Show/Hide columns | Allows you to choose which columns you want visible and to pin columns to the left or right of the table.            |
+| <img src="{{assetsURL}}/img/guide/datatable/column_show.svg" alt="An icon representing the Display Columns function" /> | Show/Hide columns | Allows you to choose which columns you want visible.                                                                 |
 | <img src="{{assetsURL}}/img/guide/datatable/density.svg" alt="An icon representing the Density function" />             | Toggle density    | Toggle the height of the rows in the data table.                                                                     |
 | <img src="{{assetsURL}}/img/guide/datatable/export.svg" alt="An icon representing the Download function" />             | Download          | Download data table as CSV or GeoJSON. May not work as intended on mobile due to limitations with downloading files. |
 
-The first three columns of the data table are **Icon**, **Zoom** and **Details**. The remaining columns vary depending on the layer selected.
+The first three columns of the data table are **Icon**, **Zoom** and **Details**. They remain fixed on the left when scrolling horizontally. The remaining columns vary depending on the layer selected and cannot be pinned.
 
 In addition to scrolling data, it is possible to:
 
@@ -716,7 +717,6 @@ In addition to scrolling data, it is possible to:
 
 Click the action icon <img src="{{assetsURL}}/img/guide/datatable/column_action.svg" alt="An icon representing the Column action function" /> beside the column header to show the column action dropdown:
 
-- Pin columns to the left <img src="{{assetsURL}}/img/guide/datatable/pin_left_25.svg" alt="An icon representing the Pin left function" /> or right <img src="{{assetsURL}}/img/guide/datatable/pin_right_25.svg" alt="An icon representing the Pin right function" /> of the table
 - Filter the columns by numerical range, text or date (if the configuration allows it). Clear the filter with <img src="{{assetsURL}}/img/guide/datatable/filter_clear.svg" alt="An icon representing the Clear Filters function" />.
 - Show and/or hide columns by clicking on the _Hide Columns_ icon <img src="{{assetsURL}}/img/guide/datatable/column_hide_25.svg" alt="An icon representing the Column hide function" />
 - Navigate the table using a keyboard

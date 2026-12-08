@@ -309,7 +309,7 @@
           'serviceUrls': {
             'proxyUrl': 'https://proxy.app-dev.geo.ca'
           }
-        }"></div></div><div id="map4-test" class="tab-content"><div class="map-title-holder"><h4 id="HEVNT4">4. Tests on map functions</h4><a class="ref-link" href="#top">Top</a></div><div id="testSuiteTable-map4"></div><br/><div id="map4" style="width: 1000px; margin: auto" class="geoview-map" data-lang="en" data-config="{
+        }"></div></div><div id="map4-test" class="tab-content"><div class="map-title-holder"><h4 id="HEVNT4">4. Tests on map functions</h4><a class="ref-link" href="#top">Top</a></div><div id="testSuiteTable-map4"></div><br/><div id="map4" style="width: 1000px; margin: auto" class="geoview-map" data-shared data-lang="en" data-config="{
           'map': {
             'viewSettings': {
               'projection': 3978
@@ -321,7 +321,8 @@
             },
             'listOfGeoviewLayerConfig': []
           },
-          'components': [],
+          'navBar': ['zoom', 'rotation', 'fullscreen', 'home', 'basemap-select', 'projection'],
+          'components': ['north-arrow'],
           'footerBar': {
             'tabs': {
               'core': ['layers', 'data-table']
