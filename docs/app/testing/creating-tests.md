@@ -173,6 +173,8 @@ Use `waitForLayerBoxInLayersPanel(mapId, layerPath, containerType, timeout)` or 
 
 For successful layer setup, use a fixture-specific `addLayer...` helper on `GVAbstractTester`,
 such as `addLayerEsriDynamicHistoFloodEvents(test)` or `addLayerEsriFeatureForestIndustry(test)`.
+The WMTS World Timezones helper accepts a `useAsBasemap` flag; for basemaps it waits for the layer to load
+without waiting for a legend, because basemap layers are not registered in the legend layer set.
 Each helper returns one promise resolving to the selected layer after loading and legend resolution.
 Pass optional callbacks as the last argument to capture the GeoView root and selected configuration paths
 and inspect the registered configuration. The configuration callback may be asynchronous and is awaited before the helper starts

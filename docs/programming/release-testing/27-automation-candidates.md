@@ -23,6 +23,7 @@ These tests from the release plan are already covered by the existing test suite
 | North arrow rotation (LCC)         | `suite-map-functions` → `testMapRotation('lcc-bearing')`               |
 | Map pan/zoom/click marker gestures | `suite-map-functions` → `testMapInteraction(...)`                      |
 | Projection switch                  | `suite-map-functions` → `testSwitchProjectionAndExtent`                |
+| Basemap persists across projection | `suite-map-functions` → `testBasemapProjectionSwitch`                 |
 | Map zoom                           | `suite-map-functions` → `testMapZoom`                                  |
 | Zoom to extent                     | `suite-map-functions` → `testZoomToExtent`                             |
 | Basemap create/switch              | `suite-map-functions` → `testCreateAndSetBasemap`                      |
@@ -143,7 +144,6 @@ These tests from the release plan are already covered by the existing test suite
 | #   | Test                                                                                                                  | Priority | Notes                                              |
 | --- | --------------------------------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------- |
 | 39  | **Basemap labeled/shaded config** — Create map with `labeled: false`, verify store basemap state has `labeled: false` | P1       | Store check via `getStoreMapBasemapOptions(mapId)` |
-| 40  | **Basemap persists across projection** — Switch projection, verify store `basemapId` unchanged                        | P1       | Store check after `mapController.setProjection()`  |
 | 41  | **TLS/SL config basemap state** — Load TLS/SL configs, verify store has correct labeled/shaded values                 | P1       | `createMapFromConfigFast` + store assertion        |
 
 ### Navbar DOM Checks (suite-map-config or suite-map)

@@ -141,10 +141,10 @@ Each release gets its own issue. Previous release test results are preserved as 
 | #   | File                                                           | Area                                                                  | Est. Time    | Tests (A/C/M)        |
 | --- | -------------------------------------------------------------- | --------------------------------------------------------------------- | ------------ | -------------------- |
 | 0   | [00-automated-suite.md](00-automated-suite.md)                 | Automated test suite pass status                                      | 5 min        | See checklist        |
-| 1   | [01-global.md](01-global.md)                                   | Full screen, shortcuts, search, share, notifications                  | 25 min       | 60 (36/8/16)         |
-| 2   | [02-map.md](02-map.md)                                         | Projections, north pole, north arrow, rotation                        | 15 min       | 21 (20/0/1)          |
+| 1   | [01-global.md](01-global.md)                                   | Full screen, shortcuts, search, share, notifications                  | 25 min       | 62 (38/8/16)         |
+| 2   | [02-map.md](02-map.md)                                         | Projections, north pole, north arrow, rotation                        | 15 min       | 22 (21/0/1)          |
 | 3   | [03-config.md](03-config.md)                                   | Config validation, duplicate UUIDs, error layers                      | 15 min       | 26 (23/2/1)          |
-| 4   | [04-basemap.md](04-basemap.md)                                 | Basemap selector, labels, shaded relief                               | 5 min        | 10 (0/6/4)           |
+| 4   | [04-basemap.md](04-basemap.md)                                 | Basemap selector, labels, shaded relief                               | 5 min        | 14 (10/0/4)          |
 | 5   | [05-navbar.md](05-navbar.md)                                   | Navigation bar, zoom, measurement, drawer                             | 15 min       | 32 (0/9/23)          |
 | 6   | [06-overview-map.md](06-overview-map.md)                       | Overview map, hide on zoom, projection switch                         | 5 min        | 8 (5/0/3)            |
 | 7   | [07-legend.md](07-legend.md)                                   | Legend panel, show/hide all, full screen                              | 15 min       | 31 (0/12/19)         |
@@ -172,17 +172,17 @@ Each release gets its own issue. Previous release test results are preserved as 
 | 24  | [24-cdtk-rcs-geocore-custom.md](24-cdtk-rcs-geocore-custom.md) | CDTK, RCS, Geocore custom/VCS configs                                 | 20 min       | 27 (0/0/27)          |
 | 25  | [25-developer-tools.md](25-developer-tools.md)                 | ESRI/WFS renderer tools                                               | 10 min       | 16 (0/0/16)          |
 | 26  | [26-production-configs.md](26-production-configs.md)           | OSDP, Open Maps, Arctic SDI, GSC, CGDI smoke tests                    | 20 min       | 34 (0/0/34)          |
-| 27  | [27-automation-candidates.md](27-automation-candidates.md)     | Tests recommended for automation via TestCreator                      | —            | 76 open candidates   |
-|     | **TOTAL**                                                      |                                                                       | **~445 min** | **980 (144/142/694)** |
+| 27  | [27-automation-candidates.md](27-automation-candidates.md)     | Tests recommended for automation via TestCreator                      | —            | 75 open candidates   |
+|     | **TOTAL**                                                      |                                                                       | **~445 min** | **992 (157/136/699)** |
 
 **Test breakdown:**
 
 | Category          | Count   | Description                                                |
 | ----------------- | ------- | ---------------------------------------------------------- |
-| **A** — Automated | 144     | Covered by `geoview-test-suite` (no manual effort needed)  |
-| **C** — Candidate | 142     | Candidate for automation (manual today, automatable later) |
-| **M** — Manual    | 694     | Requires manual verification (UI, visual, interaction)     |
-| **Total**         | **980** | All tests across all files                                 |
+| **A** — Automated | 157     | Covered by `geoview-test-suite` (no manual effort needed)  |
+| **C** — Candidate | 136     | Candidate for automation (manual today, automatable later) |
+| **M** — Manual    | 699     | Requires manual verification (UI, visual, interaction)     |
+| **Total**         | **992** | All tests across all files                                 |
 
 > **Keeping counts in sync**: When modifying any release-testing file (changing M→C, M→A, C→A, or adding/removing tests), also update the "Tests (A/C/M)" column for that file and recalculate the TOTAL row. Format: `total (A/C/M)`.
 

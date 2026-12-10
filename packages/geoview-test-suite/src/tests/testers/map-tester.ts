@@ -12,6 +12,7 @@ import { delay, generateId, whenThisThen, getLocalizedMessage, isValidUUID } fro
 import type {
   Extent,
   TypeBasemapId,
+  TypeBasemapOptions,
   TypeMapState,
   TypeMapMouseInfo,
   TypeValidMapProjectionCodes,
@@ -34,9 +35,10 @@ import {
   getStoreMapPointerPosition,
   getStoreMapStateJson,
   getStoreMapCurrentBasemapOptions,
+  getStoreMapCurrentBasemapOptionsOrInitial,
   setStoreMapPointerPosition,
 } from 'geoview-core/core/stores/states/map-state';
-import { getStoreLayerOrderedLayerPaths } from 'geoview-core/core/stores/states/layer-state';
+import { getStoreLayerLegendLayerByPath, getStoreLayerOrderedLayerPaths } from 'geoview-core/core/stores/states/layer-state';
 import type { NotificationType } from 'geoview-core/core/components/notifications/notifications';
 import type { GeolocatorSearchDelegate, GeolocatorSearchEvent } from 'geoview-core/core/controllers/map-controller';
 import { cleanPostalCode } from 'geoview-core/core/components/geolocator/utilities';
@@ -2197,6 +2199,472 @@ export class MapTester extends GVAbstractTester {
   }
 
   /**
+   * Tests the basemap selector and the separately available OSM option for one projection.
+   *
+   * @param projection - Projection in which to exercise the selector
+   * @returns Named observations of selector state, basemap composition, and attribution
+   */
+  testBasemapSelector(projection: TypeValidMapProjectionCodes): Promise<Test<BasemapCheck[]>> {
+    const viewer = this.getMapViewer();
+    const mapId = this.getMapId();
+    const { mapController } = this.getControllersRegistry();
+    const originalProjection = viewer.getProjectionNumber();
+    const originalOptions = { ...getStoreMapCurrentBasemapOptionsOrInitial(mapId) };
+    const originalBasemap = viewer.basemap.activeBasemap;
+    const originalView = viewer.getView();
+    const originalCenter = originalView.getCenter()?.slice();
+    const originalResolution = originalView.getResolution();
+    const originalRotation = originalView.getRotation();
+    const originalPadding = originalView.padding?.slice();
+    const store: { getState: TypeGetStore } = getGeoViewStore(mapId);
+    const originalFixNorth = store.getState().mapState.fixNorth;
+    const originalFocus = DomHelper.getActiveElement();
+    let panelInitiallyOpen = false;
+    let panelObserved = false;
+    let initialChoice: string | undefined;
+
+    return this.test(
+      `Test basemap selector and OSM in EPSG:${projection}`,
+      async (test): Promise<BasemapCheck[]> => {
+        await viewer.waitForMapReady();
+        const toggle = DomHelper.getGVElementById<HTMLButtonElement>(mapId, 'basemapSelect-navbar-button');
+        if (!toggle) throw new TestError('Basemap selector navbar control is not configured');
+
+        // The panel contains persistent React selection state: preserve its initial selection as well as visibility.
+        panelInitiallyOpen = toggle.getAttribute('aria-expanded') === 'true';
+        panelObserved = true;
+        if (!panelInitiallyOpen) toggle.click();
+        await DomHelper.waitForReactIdle();
+        const choices = ['transport', 'imagery', 'simple', 'nogeom', 'default'];
+        initialChoice = choices.find(
+          (choice) => DomHelper.getGVElementById<HTMLButtonElement>(mapId, `button-${choice}`)?.getAttribute('aria-pressed') === 'true'
+        );
+        if (!initialChoice) throw new TestError('Basemap selector has no selected choice');
+
+        // Projection changes replace the view and can trigger Fix North; disable it while switching.
+        mapController.setFixNorth(false);
+        if (viewer.getProjectionNumber() !== projection) await mapController.setProjection(projection);
+        const checks: BasemapCheck[] = [];
+        const cases: TypeBasemapOptions[] = [
+          { basemapId: 'transport', shaded: true, labeled: true },
+          { basemapId: 'imagery', shaded: false, labeled: false },
+          { basemapId: 'simple', shaded: false, labeled: false },
+          { basemapId: 'nogeom', shaded: false, labeled: false },
+        ];
+
+        for (const options of cases) {
+          // Click the actual selector, then wait for the asynchronous controller update rather than only aria-pressed.
+          const button = DomHelper.getGVElementById<HTMLButtonElement>(mapId, `button-${options.basemapId}`);
+          if (!button) throw new TestError(`Basemap selector is missing '${options.basemapId}'`);
+          if (button.getAttribute('aria-pressed') === 'true') {
+            const alternate = DomHelper.getGVElementById<HTMLButtonElement>(mapId, 'button-imagery');
+            if (!alternate || alternate === button) throw new TestError('Cannot change the initial basemap selection');
+            const previousBasemap = viewer.basemap.activeBasemap;
+            alternate.click();
+            // eslint-disable-next-line no-await-in-loop -- Complete the alternate selection before testing this choice.
+            await whenThisThen(
+              () =>
+                alternate.getAttribute('aria-pressed') === 'true' &&
+                viewer.basemap.activeBasemap !== previousBasemap &&
+                getStoreMapCurrentBasemapOptions(mapId).basemapId === 'imagery',
+              TestConstants.UI_STATE_TIMEOUT_MS
+            );
+          }
+          test.addStep(`Selecting ${options.basemapId} in EPSG:${projection}...`);
+          const previousBasemap = viewer.basemap.activeBasemap;
+          button.click();
+          // eslint-disable-next-line no-await-in-loop -- Each selection must finish before the next button is clicked.
+          await whenThisThen(
+            () =>
+              button.getAttribute('aria-pressed') === 'true' &&
+              viewer.basemap.activeBasemap !== previousBasemap &&
+              JSON.stringify(getStoreMapCurrentBasemapOptions(mapId)) === JSON.stringify(options),
+            TestConstants.UI_STATE_TIMEOUT_MS
+          );
+          checks.push(...this.#captureBasemapChecks(options, projection));
+          checks.push({ label: `${options.basemapId} selector pressed`, passed: button.getAttribute('aria-pressed') === 'true' });
+        }
+
+        // OSM is exposed by the basemap API, not by the navbar selector.
+        const osm: TypeBasemapOptions = { basemapId: 'osm', shaded: false, labeled: false };
+        test.addStep(`Selecting OSM via the map controller in EPSG:${projection}...`);
+        await mapController.setBasemap(osm);
+        checks.push(...this.#captureBasemapChecks(osm, projection));
+        return checks;
+      },
+      (test, checks): void => {
+        // Check the independently captured state, map layers, and attribution for every selection.
+        checks.forEach(({ label, passed }): void => {
+          test.addStep(`Verifying ${label}...`);
+          Test.assertIsEqual(passed, true);
+        });
+      },
+      async (): Promise<void> => {
+        try {
+          // Recreate the original projection before restoring the selected button and exact basemap options.
+          if (viewer.getProjectionNumber() !== originalProjection) await mapController.setProjection(originalProjection);
+          if (panelObserved && initialChoice) {
+            const button = DomHelper.getGVElementById<HTMLButtonElement>(mapId, `button-${initialChoice}`);
+            if (!button) throw new TestError(`Original basemap choice '${initialChoice}' disappeared`);
+            if (button.getAttribute('aria-pressed') !== 'true') {
+              const previousBasemap = viewer.basemap.activeBasemap;
+              button.click();
+              await whenThisThen(
+                () => button.getAttribute('aria-pressed') === 'true' && viewer.basemap.activeBasemap !== previousBasemap,
+                TestConstants.UI_STATE_TIMEOUT_MS
+              );
+            }
+          }
+          await mapController.setBasemap(originalOptions);
+          // A previous direct basemap API call can leave the active basemap different from the stored options.
+          if (originalBasemap) viewer.basemap.setBasemap(originalBasemap);
+
+          // Projection switches replace the view, so restore camera and panel state on the current view.
+          const view = viewer.getView();
+          view.padding = originalPadding;
+          view.setRotation(originalRotation);
+          if (originalResolution !== undefined) view.setResolution(originalResolution);
+          if (originalCenter) view.setCenter(originalCenter);
+          viewer.map.renderSync();
+          if (panelObserved) {
+            const toggle = DomHelper.getGVElementById<HTMLButtonElement>(mapId, 'basemapSelect-navbar-button');
+            if (!toggle) throw new TestError('Basemap selector disappeared during cleanup');
+            if ((toggle.getAttribute('aria-expanded') === 'true') !== panelInitiallyOpen) toggle.click();
+          }
+          await DomHelper.waitForReactIdle();
+          if (originalFocus instanceof HTMLElement && originalFocus.isConnected) {
+            if (originalFocus.tagName === 'BODY') {
+              const focused = DomHelper.getActiveElement();
+              if (focused instanceof HTMLElement) focused.blur();
+            } else originalFocus.focus({ preventScroll: true });
+          }
+        } finally {
+          mapController.setFixNorth(originalFixNorth);
+        }
+      }
+    );
+  }
+
+  /**
+   * Tests whether selected basemaps retain their type and obtain destination sources after a projection switch.
+   *
+   * @returns Named observations of both sides of each projection change
+   */
+  testBasemapProjectionSwitch(): Promise<Test<BasemapCheck[]>> {
+    const viewer = this.getMapViewer();
+    const { mapController } = this.getControllersRegistry();
+
+    // Keep both the store options and the active object: an earlier direct basemap API call can make them differ.
+    const originalProjection = viewer.getProjectionNumber();
+    const originalOptions = { ...getStoreMapCurrentBasemapOptionsOrInitial(this.getMapId()) };
+    const originalBasemap = viewer.basemap.activeBasemap;
+
+    // Projection changes replace the OpenLayers View, so snapshot its camera values rather than the View itself.
+    const view = viewer.getView();
+    const center = view.getCenter()?.slice();
+    const resolution = view.getResolution();
+    const rotation = view.getRotation();
+    const padding = view.padding?.slice();
+
+    // Fix North can adjust rotation when the projection changes; restore its incoming setting after the camera.
+    const store: { getState: TypeGetStore } = getGeoViewStore(this.getMapId());
+    const { fixNorth } = store.getState().mapState;
+
+    return this.test(
+      'Test basemap persistence across projection changes',
+      async (test): Promise<BasemapCheck[]> => {
+        const checks: BasemapCheck[] = [];
+
+        // Wait for initialization before changing the view and prevent automatic north alignment during the test.
+        await viewer.waitForMapReady();
+        mapController.setFixNorth(false);
+
+        // Transport has projection-specific URLs; imagery intentionally uses the same service for both projections.
+        for (const basemapId of ['transport', 'imagery'] as const) {
+          // Disable optional layers so the observed source belongs to the selected basemap itself.
+          const options: TypeBasemapOptions = { basemapId, shaded: false, labeled: false };
+          test.addStep(`Selecting ${basemapId} in EPSG:3978...`);
+
+          // Start each case in LCC, regardless of the previous case or the viewer's incoming projection.
+          // eslint-disable-next-line no-await-in-loop -- Projection and basemap mutations must not overlap.
+          if (viewer.getProjectionNumber() !== 3978) await mapController.setProjection(3978);
+          // eslint-disable-next-line no-await-in-loop -- Observe the starting source before changing projection.
+          await mapController.setBasemap(options);
+
+          // Capture the source before switching so the test can detect reuse of a stale LCC source.
+          const before = viewer.basemap.activeBasemap?.layers.find((layer) => layer.basemapId === basemapId);
+          checks.push(...this.#captureBasemapChecks(options, 3978));
+
+          // Check the configured LCC endpoint as well as the active layers and store options.
+          checks.push({
+            label: `${basemapId} starts with the LCC service URL`,
+            passed: !!before?.url && before.url === viewer.basemap.basemapsList[3978][basemapId].url,
+          });
+
+          // setProjection resolves after the basemap reset, so inspect the replacement, not just the store.
+          test.addStep(`Switching ${basemapId} to EPSG:3857...`);
+          // eslint-disable-next-line no-await-in-loop -- Each basemap must complete its transition before the next case.
+          await mapController.setProjection(3857);
+
+          // Confirm the same selection survived and its expected sources are attached to the destination map.
+          const after = viewer.basemap.activeBasemap?.layers.find((layer) => layer.basemapId === basemapId);
+          checks.push(...this.#captureBasemapChecks(options, 3857));
+
+          // Compare the actual source URL with the destination configuration, not just the basemap ID.
+          checks.push({
+            label: `${basemapId} uses a fresh WM service source`,
+            passed:
+              !!before &&
+              !!after?.url &&
+              after.url === viewer.basemap.basemapsList[3857][basemapId].url &&
+              after.source !== before.source &&
+              after.source.getUrls()?.includes(after.url) === true,
+          });
+
+          // Only Transport should change endpoints: Imagery uses the same service in both projections.
+          if (basemapId === 'transport') {
+            checks.push({ label: 'Transport switches to a different projection-specific URL', passed: before?.url !== after?.url });
+          }
+        }
+        return checks;
+      },
+      (test, checks): void => {
+        // Store options alone cannot prove that the correct destination source was attached.
+        checks.forEach(({ label, passed }): void => {
+          test.addStep(`Verifying ${label}...`);
+          Test.assertIsEqual(passed, true);
+        });
+      },
+      async (): Promise<void> => {
+        try {
+          // Projection changes replace the View; restore projection, basemap, and camera in that order.
+          if (viewer.getProjectionNumber() !== originalProjection) await mapController.setProjection(originalProjection);
+
+          // Restore stored options first, then the original active basemap if it was independently selected.
+          await mapController.setBasemap(originalOptions);
+          if (originalBasemap) viewer.basemap.setBasemap(originalBasemap);
+
+          // Apply the saved camera to the current View and render it before the next test observes the map.
+          const restored = viewer.getView();
+          restored.padding = padding;
+          restored.setRotation(rotation);
+          if (resolution !== undefined) restored.setResolution(resolution);
+          if (center) restored.setCenter(center);
+          viewer.map.renderSync();
+        } finally {
+          // Restore Fix North even if projection or basemap cleanup fails.
+          mapController.setFixNorth(fixNorth);
+        }
+      }
+    );
+  }
+
+  /**
+   * Tests that a custom WMTS basemap stays behind and outside the normal legend and feature-query layers.
+   *
+   * @returns Named checks for the custom basemap and a queryable comparison layer
+   */
+  testUseAsBasemap(): Promise<Test<BasemapCheck[]>> {
+    const viewer = this.getMapViewer();
+    const mapId = this.getMapId();
+    const { layerController, layerSetController, mapController } = this.getControllersRegistry();
+
+    // The control-point query zooms the map; preserve its incoming camera for subsequent tests.
+    const originalView = viewer.getView();
+    const center = originalView.getCenter()?.slice();
+    const resolution = originalView.getResolution();
+    const rotation = originalView.getRotation();
+
+    // Record generated roots as soon as the helpers expose them, including on partial fixture failures.
+    let baseRoot: string | undefined;
+    let comparisonRoot: string | undefined;
+
+    return this.test(
+      'Test custom WMTS useAsBasemap behavior',
+      async (test): Promise<BasemapCheck[]> => {
+        // Add a WMTS through the normal configuration pipeline, not through the core basemap API.
+        // The helper skips its legend wait for this fixture because basemap layers are excluded from that layer set.
+        const base = await this.addLayerWMTSWorldTimezones(
+          test,
+          {
+            onLayerPath: (root): void => {
+              baseRoot = root;
+            },
+          },
+          true
+        );
+        const basePath = base.getLayerPath();
+
+        // A regular queryable point provides positive controls for layer ordering, legend and feature query.
+        const comparison = await this.addLayerGeoJSONBlank(test, {
+          onLayerPath: (root): void => {
+            comparisonRoot = root;
+          },
+        });
+        const comparisonPath = comparison.getLayerPath();
+
+        // Inject a known point near Montreal; the query must find it to prove the positive control works.
+        const coordinate = [-73.5, 45.5];
+        await layerController.setGeojsonSource(comparisonPath, {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              id: 'basemap-query-control',
+              properties: { name: 'control' },
+              geometry: { type: 'Point', coordinates: coordinate },
+            },
+          ],
+        });
+
+        // Wait for normal feature-info registration before comparing it with the excluded basemap path.
+        const querySet = layerSetController.featureInfoLayerSet;
+        await querySet.waitForLayerToGetRegistered(comparisonPath);
+
+        // Zoom to the point using map projection units, then wait for a rendered frame before hit detection.
+        const extent = Projection.transformExtentFromProj([-74, 45, -73, 46], Projection.getProjectionLonLat(), viewer.getProjection());
+        await mapController.zoomToExtent(extent, false);
+        await viewer.waitForRender();
+
+        // Query the control directly without changing the viewer's saved last-click query or Details results.
+        // The query layer set constructs its result keys from registered paths, so registration verifies exclusion.
+        test.addStep('Querying the regular layer at the comparison point...');
+        const results = await comparison.getFeatureInfo(viewer.map, 'at_lon_lat', coordinate, true, viewer.getDisplayLanguage());
+
+        // Inspect attached OpenLayers objects and their effective z-index, not just configuration flags.
+        const baseLayer = base.getOLLayer();
+        const comparisonLayer = comparison.getOLLayer();
+        const layers = viewer.map.getAllLayers();
+        const baseZ = baseLayer.getZIndex() ?? 0;
+        const comparisonZ = comparisonLayer.getZIndex() ?? 0;
+
+        // Pair each exclusion with an ordinary layer that must be present, so an empty store cannot pass.
+        return [
+          { label: 'Custom WMTS is visible and attached', passed: baseLayer.getVisible() && layers.some((layer) => layer === baseLayer) },
+          { label: 'Custom WMTS is below the regular layer', passed: layers.includes(comparisonLayer) && baseZ < comparisonZ },
+          { label: 'Custom WMTS is excluded from legend', passed: !getStoreLayerLegendLayerByPath(mapId, basePath) },
+          { label: 'Regular layer appears in legend', passed: !!getStoreLayerLegendLayerByPath(mapId, comparisonPath) },
+          {
+            label: 'Custom WMTS is excluded from feature queries',
+            passed: !querySet.getRegisteredLayerPaths().includes(basePath) && querySet.getRegisteredLayerPaths().includes(comparisonPath),
+          },
+          { label: 'Regular layer query returns the point', passed: results.results.length > 0 },
+        ];
+      },
+      (test, checks): void => {
+        // Require positive controls as well as absence checks to detect broken legend/query setup.
+        checks.forEach(({ label, passed }): void => {
+          test.addStep(`Verifying ${label}...`);
+          Test.assertIsEqual(passed, true);
+        });
+      },
+      (test): void => {
+        try {
+          // Remove only test-owned roots, even if fixture setup failed partway through.
+          if (comparisonRoot) this.removeLayerConfigAndAssert(test, comparisonRoot);
+        } finally {
+          // Attempt basemap cleanup even if removal of the comparison fixture fails.
+          if (baseRoot) this.removeLayerConfigAndAssert(test, baseRoot);
+
+          // Restore the camera after removing fixtures so later tests inherit the original view.
+          const restored = viewer.getView();
+          restored.setRotation(rotation);
+          if (resolution !== undefined) restored.setResolution(resolution);
+          if (center) restored.setCenter(center);
+          viewer.map.renderSync();
+        }
+      }
+    );
+  }
+
+  /**
+   * Tests all label and shaded-relief combinations on the transport basemap.
+   *
+   * @returns Named observations of each applied basemap composition
+   */
+  testBasemapLabelsAndShading(): Promise<Test<BasemapCheck[]>> {
+    const mapId = this.getMapId();
+    const originalOptions = { ...getStoreMapCurrentBasemapOptionsOrInitial(mapId) };
+    const originalBasemap = this.getMapViewer().basemap.activeBasemap;
+    const { mapController } = this.getControllersRegistry();
+    const projection = this.getMapViewer().getProjectionNumber();
+    return this.test(
+      'Test basemap labels and shaded relief',
+      async (test): Promise<BasemapCheck[]> => {
+        // Include both on and both off, plus each independent toggle, using the same controller as the release page.
+        const combinations: TypeBasemapOptions[] = [
+          { basemapId: 'transport', shaded: true, labeled: true },
+          { basemapId: 'transport', shaded: true, labeled: false },
+          { basemapId: 'transport', shaded: false, labeled: true },
+          { basemapId: 'transport', shaded: false, labeled: false },
+        ];
+        const checks: BasemapCheck[] = [];
+        for (const options of combinations) {
+          test.addStep(`Setting labels ${options.labeled} and shading ${options.shaded}...`);
+          // eslint-disable-next-line no-await-in-loop -- Each composition must be applied and observed before changing it.
+          await mapController.setBasemap(options);
+          checks.push(...this.#captureBasemapChecks(options, projection));
+        }
+        return checks;
+      },
+      (test, checks): void => {
+        // Layer/source matching catches options that change in the store but not in the rendered map.
+        checks.forEach(({ label, passed }): void => {
+          test.addStep(`Verifying ${label}...`);
+          Test.assertIsEqual(passed, true);
+        });
+      },
+      async (): Promise<void> => {
+        // Leave the incoming basemap options and map layers in place for subsequent tests.
+        await mapController.setBasemap(originalOptions);
+        if (originalBasemap) this.getMapViewer().basemap.setBasemap(originalBasemap);
+      }
+    );
+  }
+
+  /**
+   * Captures basemap composition and actual OpenLayers source attachment.
+   *
+   * @param options - Expected selected basemap options
+   * @param projection - Expected current projection
+   * @returns Named checks for the active basemap and map
+   */
+  #captureBasemapChecks(options: TypeBasemapOptions, projection: TypeValidMapProjectionCodes): BasemapCheck[] {
+    const viewer = this.getMapViewer();
+    const active = viewer.basemap.activeBasemap;
+    if (!active) throw new TestError(`Basemap '${options.basemapId}' was not created`);
+    const ids = active.layers.map((layer) => layer.basemapId);
+    const expected = [
+      ...(options.basemapId === 'transport' ? ['transport'] : []),
+      ...(options.shaded ? ['shaded'] : []),
+      ...(!['transport', 'nogeom'].includes(options.basemapId) ? [options.basemapId] : []),
+      ...(options.labeled ? ['label'] : []),
+    ];
+    const rendered = viewer.map.getAllLayers().filter((layer) => layer.get('mapId') === 'basemap');
+    const actualSources = rendered.map((layer) => layer.getSource());
+    const store: { getState: TypeGetStore } = getGeoViewStore(this.getMapId());
+    const { attribution } = store.getState().mapState;
+    const label = `${projection} ${options.basemapId} labels=${options.labeled} shading=${options.shaded}`;
+    return [
+      {
+        label: `${label} projection and options`,
+        passed:
+          viewer.getProjectionNumber() === projection &&
+          JSON.stringify(getStoreMapCurrentBasemapOptions(this.getMapId())) === JSON.stringify(options),
+      },
+      { label: `${label} layer composition`, passed: JSON.stringify(ids) === JSON.stringify(expected) },
+      {
+        label: `${label} map sources`,
+        passed: rendered.length === active.layers.length && active.layers.every((layer) => actualSources.includes(layer.source)),
+      },
+      {
+        label: `${label} attribution`,
+        passed: JSON.stringify(attribution) === JSON.stringify(active.attribution) && active.attribution.some((entry) => entry.length > 0),
+      },
+    ];
+  }
+
+  /**
    * Tests rotation indicators or the rotation panel controls on the assigned viewer.
    *
    * 'lcc-bearing' checks the programmatic north arrow angle over British Columbia. The polar scenario
@@ -4245,6 +4713,7 @@ type NotificationMessageResult = {
 
 /** A named observation from a north pole and arrow scenario. */
 type NorthIndicatorCheck = { label: string; passed: boolean };
+type BasemapCheck = { label: string; passed: boolean };
 
 /** Map interaction checklist scenarios. */
 type MapInteractionScenario = 'pan' | 'touch-pan' | 'scroll-zoom' | 'button-zoom' | 'pinch-zoom' | 'double-click' | 'click-marker';

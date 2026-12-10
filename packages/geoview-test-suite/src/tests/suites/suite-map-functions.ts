@@ -59,8 +59,10 @@ export class GVTestSuiteMapFunctions extends GVAbstractTestSuite {
       <b>Fullscreen</b> — Restore center, resolution and rotation without interaction; preserve an interacted view and clean up after a rejected request<br/>
       <b>Notifications</b> — Check the badge and panel, success/info/warning/error icons and snackbar auto-dismissal, notification-only delivery,
       repetition stacking, individual and bulk removal, and close/reopen persistence<br/>
+      <b>Basemap options</b> — Check transport labels and shading, basemap persistence across projection changes, and custom WMTS basemap isolation<br/>
       <b>Focus-sensitive interaction</b> — Check wheel zoom and touch pan with exclusive page access<br/>
       <b>Projection rendering</b> — Select LCC, Web Mercator and North Pole LAEA; verify reprojected GeoJSON coordinates and rendered features<br/>
+      <b>Basemap selector</b> — Exercise selector choices and API-only OSM in each projection<br/>
       <b>Language inventory</b> — Switch to French then English and check navigation, Settings/About/Export labels, core-panel tabs and tooltips<br/>
       <b>Share URL</b> — Check data-shared button presence, the read-only modal and absolute page URL; compare projection, zoom,
       geographic center and basemap parameters with the live view, and verify unique loaded GeoCore UUID keys.
@@ -74,7 +76,7 @@ export class GVTestSuiteMapFunctions extends GVAbstractTestSuite {
    * @returns The number of active full-suite tester calls, excluding debug-only calls
    */
   override getTestsTotalFinal(): number {
-    return 68;
+    return 74;
   }
 
   /**
@@ -206,6 +208,11 @@ export class GVTestSuiteMapFunctions extends GVAbstractTestSuite {
     await this.#mapTester.testNotificationPanel('remove-all');
     await this.#mapTester.testNotificationPanel('persistence');
 
+    // Basemap options affect only this viewer and do not interact with document focus.
+    await this.#mapTester.testBasemapLabelsAndShading();
+    await this.#mapTester.testBasemapProjectionSwitch();
+    await this.#mapTester.testUseAsBasemap();
+
     // All earlier parallel work is settled. Own the page through the remaining portal/scroll tests and suite cleanup.
     // Other suites requesting the lock queue safely; newly launched suites cannot enter until this suite unlocks.
     await this.lockPageExclusivityForSuiteExecution();
@@ -220,6 +227,11 @@ export class GVTestSuiteMapFunctions extends GVAbstractTestSuite {
     await this.#mapTester.testProjectionRendering(3978);
     await this.#mapTester.testProjectionRendering(3857);
     await this.#mapTester.testProjectionRendering(3573);
+
+    // Selector clicks move document focus; preserve viewer state and run under the existing page lock.
+    await this.#mapTester.testBasemapSelector(3978);
+    await this.#mapTester.testBasemapSelector(3857);
+    await this.#mapTester.testBasemapSelector(3573);
 
     // Language state is map-scoped, but the tooltip helper searches for newly opened tooltips across the document.
     // Keep these cases after the page lock so another viewer's body-portal tooltip cannot be mistaken for this one's.

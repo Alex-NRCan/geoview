@@ -1160,9 +1160,14 @@ export abstract class GVAbstractTester extends AbstractTester {
    *
    * @param test - The test instance used to log layer setup steps
    * @param callbacks - Optional selected-path and registered-configuration callbacks
-   * @returns A promise resolving with the loaded layer after its legend is queried
+   * @param useAsBasemap - Whether to add the WMTS as a custom basemap excluded from legend registration
+   * @returns A promise resolving with the loaded layer after its legend is queried, unless it is a basemap
    */
-  async addLayerWMTSWorldTimezones(test: Test, callbacks?: LayerAdditionCallbacks<OgcWmtsLayerEntryConfig>): Promise<GVWMTS> {
+  async addLayerWMTSWorldTimezones(
+    test: Test,
+    callbacks?: LayerAdditionCallbacks<OgcWmtsLayerEntryConfig>,
+    useAsBasemap = false
+  ): Promise<GVWMTS> {
     const gvLayerId = generateId();
     const layerPath = `${gvLayerId}/${TestConstants.WORLD_TIMEZONES_WMTS_URL_LAYER_ID}`;
     const layerUrl = TestConstants.WORLD_TIMEZONES_WMTS_URL;
@@ -1176,9 +1181,18 @@ export abstract class GVAbstractTester extends AbstractTester {
         tileMatrixSet: TestConstants.WORLD_TIMEZONES_WMTS_URL_MATRIX_SET_ID,
       },
     ]);
+    if (useAsBasemap) gvConfig.useAsBasemap = true;
 
     // Redirect to helper to add the layer to the map and wait
     await this.addLayerOnMap(test, gvConfig, layerPath, callbacks);
+
+    // If using the layer as basemap
+    if (useAsBasemap) {
+      // Basemap layers never register with the legend layer set, so waiting for a legend would hang.
+      const layer = await this.getControllersRegistry().layerController.waitForLayerRegistered(layerPath);
+      await layer.waitForLoadedOnce();
+      return layer as GVWMTS;
+    }
     return this.waitLayerAtLayerPath<GVWMTS>(test, layerPath, true);
   }
 
