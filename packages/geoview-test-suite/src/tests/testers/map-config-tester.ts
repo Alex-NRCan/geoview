@@ -553,12 +553,14 @@ export class MapConfigTester extends GVAbstractTester {
    *
    * @returns A promise that resolves when the test completes
    */
-  testDuplicatedPanelsRemovedFromFooter(): Promise<Test> {
+  testDuplicatedPanelsRemovedFromFooter(): Promise<Test<DuplicatePanelNavigationResult>> {
     const mapId = this.getMapId();
+    let restorePanels: (() => Promise<void>) | undefined;
+    let initialLayer = '';
 
     return this.test(
       'Test duplicate panels are removed from the footer bar and reported with one warning',
-      async (test) => {
+      async (test): Promise<DuplicatePanelNavigationResult> => {
         // Declare every overlapping panel in both bars so each must be removed from the footer components.
         await this.#helperCreateMapConfig(test, mapId, {
           appBar: { tabs: { core: ['geolocator', 'legend', 'layers', 'details', 'data-table', 'guide'] } },
@@ -579,6 +581,22 @@ export class MapConfigTester extends GVAbstractTester {
         });
         Test.assertIsArrayLengthEqual(warnings, 1);
         Test.assertIsEqual(warnings[0].message, expectedMessage);
+
+        // Navigation must use the retained app-bar panels and leave the footer selection untouched.
+        test.addStep('Verifying shortcut and map-click navigation use the app bar...');
+        Test.assertIsEqual(result.layersTab.tabId, 'layers');
+        Test.assertIsEqual(result.layersTab.isOpen, true);
+        Test.assertIsEqual(result.selectedLayer, result.layerPath);
+        Test.assertIsEqual(result.detailsTab.tabId, 'details');
+        Test.assertIsEqual(result.detailsTab.isOpen, true);
+        Test.assertIsEqual(JSON.stringify(result.footerAfter), JSON.stringify(result.footerBefore));
+      },
+      async (): Promise<void> => {
+        // Restore the replacement viewer's selection and panels even if navigation fails.
+        if (restorePanels) {
+          this.getControllersRegistry().layerController.setSelectedLayerPath(initialLayer);
+          await restorePanels();
+        }
       }
     );
   }
@@ -3583,6 +3601,16 @@ export class MapConfigTester extends GVAbstractTester {
 }
 
 // #region TYPES AND INTERFACES
+
+/** Navigation observations after duplicate panel configuration is normalized. */
+type DuplicatePanelNavigationResult = {
+  layerPath: string;
+  selectedLayer: string | undefined;
+  layersTab: ReturnType<typeof getStoreUIActiveAppBarTab>;
+  detailsTab: ReturnType<typeof getStoreUIActiveAppBarTab>;
+  footerBefore: ReturnType<typeof getStoreUIActiveFooterBarTab>;
+  footerAfter: ReturnType<typeof getStoreUIActiveFooterBarTab>;
+};
 
 /** Rotation configuration observations before and after reprojection. */
 type RotationConfigResult = {
