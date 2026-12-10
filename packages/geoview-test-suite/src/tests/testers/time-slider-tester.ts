@@ -264,7 +264,7 @@ export class TimeSliderTester extends GVAbstractTester {
    */
   async #recordFooterTabVisibility(expectedVisibility: boolean): Promise<boolean> {
     const mapId = this.getMapId();
-    await DomHelper.waitForTabTimeSlider(mapId, expectedVisibility, TestConstants.UI_STATE_TIMEOUT_MS);
+    await DomHelper.waitForTabTimeSlider(mapId, expectedVisibility);
     return !!DomHelper.getGVElementById(mapId, 'tab-time-slider');
   }
 

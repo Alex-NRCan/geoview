@@ -2094,12 +2094,10 @@ export class LayerTester extends GVAbstractTester {
         test.addStep('Adding the GeoCore record with no layers...');
         attempted = true;
         const layer = await layerCreatorController.addGeoviewLayerByGeoCoreUUID(uuid);
-        const notification = await whenThisThen(
-          () =>
-            getStoreAppNotifications(this.getMapId()).find(
-              (item) => item.notificationType === 'error' && item.message === message && item.count > previousCount
-            ),
-          TestConstants.UI_STATE_TIMEOUT_MS
+        const notification = await whenThisThen(() =>
+          getStoreAppNotifications(this.getMapId()).find(
+            (item) => item.notificationType === 'error' && item.message === message && item.count > previousCount
+          )
         );
 
         return {
@@ -4313,13 +4311,13 @@ export class LayerTester extends GVAbstractTester {
         this.getControllersRegistry().layerController.setSelectedLayerPath('');
         await this.openShortcutPanel(test, 'legend');
         const containerType = this.getMapViewer().mapFeaturesConfig.appBar?.tabs.core.includes('legend') ? 'appBar' : 'footerBar';
-        const entry = await DomHelper.waitForLayerBoxInLegendPanel(mapId, layerPath, containerType, TestConstants.UI_STATE_TIMEOUT_MS);
+        const entry = await DomHelper.waitForLayerBoxInLegendPanel(mapId, layerPath, containerType);
         await GVAbstractTester.clickPanelShortcut(test, entry, 'legend-layers');
 
         // Config normalization removes duplicate footer tabs; use the app bar when it hosts Layers.
         const layersContainerType = this.getMapViewer().mapFeaturesConfig.appBar?.tabs.core.includes('layers') ? 'appBar' : 'footerBar';
         await DomHelper.waitForTabSelected(mapId, 'layers', layersContainerType);
-        await whenThisThen(() => getStoreLayerSelectedLayerPath(mapId) === layerPath, TestConstants.UI_STATE_TIMEOUT_MS);
+        await whenThisThen(() => getStoreLayerSelectedLayerPath(mapId) === layerPath);
         return layerPath;
       },
       (test, layerPath): void => {

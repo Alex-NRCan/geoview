@@ -72,9 +72,7 @@ export class CoreTester extends GVAbstractTester {
         creationPromises.push(firstAddition.promiseLayerOnMap);
         await Promise.allSettled([firstAddition.promiseLayerOnMap]);
         const firstPath = `${configs[0].geoviewLayerId}/before.json`;
-        const alreadyFailed = layerController
-          .waitForLayerRegistered(firstPath, TestConstants.UI_STATE_TIMEOUT_MS)
-          .catch((error: unknown): unknown => error);
+        const alreadyFailed = layerController.waitForLayerRegistered(firstPath).catch((error: unknown): unknown => error);
 
         test.addStep('Failing another config while registration is pending...');
 
@@ -82,9 +80,7 @@ export class CoreTester extends GVAbstractTester {
         const secondAddition = layerCreatorController.addGeoviewLayer(configs[1], abortController.signal);
         creationPromises.push(secondAddition.promiseLayerOnMap);
         const secondPath = `${configs[1].geoviewLayerId}/during.json`;
-        const failsWhileWaiting = layerController
-          .waitForLayerRegistered(secondPath, TestConstants.UI_STATE_TIMEOUT_MS)
-          .catch((error: unknown): unknown => error);
+        const failsWhileWaiting = layerController.waitForLayerRegistered(secondPath).catch((error: unknown): unknown => error);
         return Promise.all([alreadyFailed, failsWhileWaiting]);
       },
       (test, result): void => {
