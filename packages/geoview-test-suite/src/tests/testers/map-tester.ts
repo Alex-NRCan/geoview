@@ -1,4 +1,5 @@
 import type { Coordinate } from 'ol/coordinate';
+import type Geometry from 'ol/geom/Geometry';
 import LineString from 'ol/geom/LineString';
 import Polygon from 'ol/geom/Polygon';
 import type { Size } from 'ol/size';
@@ -8,7 +9,7 @@ import { TestConstants } from './constants';
 import { TestError, TestSkippedError } from '../core/exceptions';
 import { Test } from '../core/test';
 import { GVAbstractTester } from './abstract-gv-tester';
-import { delay, generateId, whenThisThen, getLocalizedMessage, isValidUUID } from 'geoview-core/core/utils/utilities';
+import { delay, formatLength, generateId, whenThisThen, getLocalizedMessage, isValidUUID } from 'geoview-core/core/utils/utilities';
 import type {
   Extent,
   TypeBasemapId,
@@ -719,19 +720,24 @@ export class MapTester extends GVAbstractTester {
   }
 
   /**
-   * Tests the rendered measurement controls, tool lifecycle, programmatic line/polygon draws, and clearing.
+   * Tests the rendered measurement controls, pointer-drawn line/polygon measurements, and clearing.
    *
    * The test requires an empty measurement group so the Clear action cannot destroy measurements owned by another test.
    *
    * @returns A promise that resolves with the control states and geodesic measurements
    */
   testMeasurementControlsAndDrawing(): Promise<Test<TypeMeasurementControlsResult>> {
+    // Capture viewer-owned state before any control, camera, language or marker changes.
     const mapId = this.getMapId();
     const mapViewer = this.getMapViewer();
     const { mapController } = this.getControllersRegistry();
     const geometryApi = this.getGeometryApi();
     const displayLanguage = getStoreAppDisplayLanguage(mapId);
     const originalFocus = DomHelper.getActiveElement();
+    const originalCenter = mapViewer.getView().getCenter()?.slice();
+    const originalResolution = mapViewer.getView().getResolution();
+    const store: { getState: TypeGetStore } = getGeoViewStore(mapId);
+    const originalClickMarker = store.getState().mapState.clickMarker;
 
     // Keep the sketches near the default Canada-wide map center, separate from the shared Ottawa-area fixtures.
     const lineLonLat: Coordinate[] = [
@@ -748,11 +754,15 @@ export class MapTester extends GVAbstractTester {
         [-94, 56],
       ],
     ];
+
+    // Cleanup uses these flags to restore only state reached before a failure or skip.
     let measurementButton: HTMLButtonElement | undefined;
     let wasPanelOpen = false;
     let panelStateCaptured = false;
     let groupCreatedByTest = false;
     let measurementStateModified = false;
+    let viewModified = false;
+    let mapClickedWhileDisabled = false;
 
     return this.test(
       'Test measurement controls, line and polygon totals, and clearing...',
@@ -767,6 +777,13 @@ export class MapTester extends GVAbstractTester {
           throw new TestSkippedError('Measurement controls require no active sketch and an empty measurement group');
         groupCreatedByTest = !geometryApi.hasGeometryGroup(MEASURE_GROUP_KEY);
 
+        // Put both fixtures inside the viewport regardless of the previous test's camera position.
+        viewModified = true;
+        mapViewer.getView().setCenter(Projection.transformFromLonLat([-92, 58], mapViewer.getProjection()));
+        mapViewer.getView().setZoom(4.5);
+        await mapViewer.waitForRender();
+
+        // Preserve whether the panel was already open; do not close a panel owned by the caller.
         test.addStep('Checking the rendered Measure navbar button...');
         measurementButton = DomHelper.Drawer.getMeasurementButton(mapId);
         if (!measurementButton) throw new TestError('The rendered measurement navbar button is missing');
@@ -776,6 +793,7 @@ export class MapTester extends GVAbstractTester {
         if (!wasPanelOpen) measurementButton.click();
         await DomHelper.waitForReactIdle();
 
+        // Capture visible controls and their initial disabled state before enabling the tool.
         const clearButton = DomHelper.Drawer.getClearMeasurementsButton(mapId);
         const panel = DomHelper.Drawer.getMeasurementPanel(mapId);
         if (!clearButton || !panel) throw new TestError('The rendered measurement panel and Clear control are missing');
@@ -800,6 +818,7 @@ export class MapTester extends GVAbstractTester {
           clearDisabled: clearButton.disabled,
         };
 
+        // Record ownership before clicking, so cleanup also runs if activation fails partway through.
         test.addStep('Activating measurement and verifying the default line tool...');
         measurementStateModified = true;
         enableSwitch.click();
@@ -813,46 +832,28 @@ export class MapTester extends GVAbstractTester {
 
         const lineDraw = mapController.getActiveMeasurementDraw();
         if (!lineDraw) throw new TestError('Enabling measurement did not start a drawing interaction');
-        const lineCoordinates = lineLonLat.map((coordinate) => Projection.transformFromLonLat(coordinate, mapViewer.getProjection()));
-        lineDraw.appendCoordinates(lineCoordinates);
-        lineDraw.finishDrawing();
+        // Draw through the viewport rather than injecting coordinates into the interaction.
+        await this.#drawMeasurementFixture('LineString', lineLonLat, 1);
+        const line = this.#readDrawnMeasurement('LineString', displayLanguage);
 
-        await mapViewer.waitForRender();
-        await DomHelper.waitForReactIdle();
-
-        const readMeasurement = (geometryType: TypeMeasurementGeometry): TypeMeasurementDrawingSnapshot => {
-          const features = geometryApi.getGeometryGroup(MEASURE_GROUP_KEY).vectorLayer.getSource()?.getFeatures() ?? [];
-          const feature = features.find((candidate) => candidate.getGeometry()?.getType() === geometryType);
-          const geometry = feature?.getGeometry();
-          if (!feature || !(geometry instanceof LineString || geometry instanceof Polygon))
-            throw new TestError('The completed ' + geometryType + ' measurement was not added to the group');
-          const measurement = GeoUtilities.getGeometryMeasurement(geometry, mapViewer.getProjection(), displayLanguage);
-          if (!measurement) throw new TestError('The completed ' + geometryType + ' measurement has no measurable total');
-          const renderedStyles = feature.getStyleFunction()?.(feature, mapViewer.getView().getResolution() ?? 1) ?? [];
-          const styles = Array.isArray(renderedStyles) ? renderedStyles : [renderedStyles];
-          const expectedLabel = GeoUtilities.formatGeometryMeasurementLabel(measurement, true);
-          const totalLabel =
-            styles.map((style) => style.getText()?.getText()).find((label): label is string => label === expectedLabel) ?? '';
-
-          return {
-            geometryType,
-            length: GeoUtilities.getLength(geometry, mapViewer.getProjection()),
-            area: geometry instanceof Polygon ? GeoUtilities.getArea(geometry, mapViewer.getProjection()) : undefined,
-            totalLabel,
-            featureCount: features.length,
-          };
-        };
-        const line = readMeasurement('LineString');
-
+        // Deactivate before clicking the map to verify the existing feature survives without a new sketch.
         test.addStep('Deactivating measurement while keeping the completed line...');
         enableSwitch.click();
         await DomHelper.waitForReactIdle();
+        const size = mapViewer.map.getSize();
+        if (!size) throw new TestError('Map size must be available to test a disabled measurement');
+
+        // A map click after deactivation must not create another measurement or restart the drawing interaction.
+        mapClickedWhileDisabled = true;
+        await this.simulateMapPointerClicks([size[0] / 2, size[1] / 2], 1);
+        await GVAbstractTester.waitForMapClickMarkerDebounce();
         const deactivatedState = {
           disabled: !enableSwitch.checked,
           activeDraw: mapController.getActiveMeasurementDraw() !== undefined,
           featureCount: geometryApi.getGeometryGroup(MEASURE_GROUP_KEY).vectorLayer.getSource()?.getFeatures().length ?? 0,
         };
 
+        // Reactivate and select area mode; the completed line remains in the same measurement group.
         test.addStep('Reactivating measurement in area mode and completing a polygon...');
         enableSwitch.click();
         await DomHelper.waitForReactIdle();
@@ -860,22 +861,23 @@ export class MapTester extends GVAbstractTester {
         await DomHelper.waitForReactIdle();
         const areaDraw = mapController.getActiveMeasurementDraw();
         if (!areaDraw) throw new TestError('Selecting area mode did not start a drawing interaction');
-        const polygonCoordinates = polygonLonLat[0]
-          .slice(0, -1)
-          .map((coordinate) => Projection.transformFromLonLat(coordinate, mapViewer.getProjection()));
-        areaDraw.appendCoordinates(polygonCoordinates);
-        areaDraw.finishDrawing();
-        await mapViewer.waitForRender();
-        await DomHelper.waitForReactIdle();
-        const polygon = readMeasurement('Polygon');
+        // The polygon fixture repeats its first vertex for geometry calculations; the gesture helper closes it itself.
+        await this.#drawMeasurementFixture('Polygon', polygonLonLat[0].slice(0, -1), 2);
+        const polygon = this.#readDrawnMeasurement('Polygon', displayLanguage);
+        const areaSelected =
+          DomHelper.Drawer.getMeasurementTypeButton(mapId, 'area', displayLanguage)?.getAttribute('aria-pressed') === 'true';
 
-        const areaSelected = areaButton.getAttribute('aria-pressed') === 'true';
+        // A language-store change alone is insufficient: wait for both features' actual styles to update.
+        const localizedLabels = await this.#checkMeasurementLocalizedLabels(test);
+
+        // Locale changes can replace DOM nodes, so always reacquire the Clear control after React renders.
         const getClearButton = (): HTMLButtonElement | undefined => DomHelper.Drawer.getClearMeasurementsButton(mapId);
         await whenThisThen(() => getClearButton()?.disabled === false);
         const currentClearButton = getClearButton();
         if (!currentClearButton) throw new TestError('The Clear control must remain mounted');
         const clearEnabledBeforeClear = !currentClearButton.disabled;
 
+        // Wait for the control, switch and interaction to agree before collecting the cleared state.
         test.addStep('Clearing the completed line and polygon measurements...');
         currentClearButton.click();
         await whenThisThen(
@@ -894,6 +896,7 @@ export class MapTester extends GVAbstractTester {
           line,
           deactivatedState,
           polygon,
+          localizedLabels,
           areaSelected,
           clearEnabledBeforeClear,
           clearedState: {
@@ -904,62 +907,11 @@ export class MapTester extends GVAbstractTester {
           },
         };
       },
-      (test, result): void => {
-        // Validate the actual map-scoped controls and their initial disabled/selected states.
-        test.addStep('Verifying the rendered measurement button and panel controls...');
-        Test.assertIsEqual(result.measurementButtonRendered, true);
-        Test.assertIsEqual(result.controlsRendered, true);
-        Test.assertIsEqual(result.initialControlState.enableUnchecked, true);
-        Test.assertIsEqual(result.initialControlState.segmentLabelsDisabled, true);
-        Test.assertIsEqual(result.initialControlState.lineDisabled, true);
-        Test.assertIsEqual(result.initialControlState.areaDisabled, true);
-        Test.assertIsEqual(result.initialControlState.clearDisabled, true);
-
-        test.addStep('Verifying measurement activation and its default line mode...');
-        Test.assertIsEqual(result.activatedState.enabled, true);
-        Test.assertIsEqual(result.activatedState.activeDraw, true);
-        Test.assertIsEqual(result.activatedState.lineSelected, true);
-        Test.assertIsEqual(result.activatedState.segmentLabelsEnabled, true);
-
-        test.addStep('Verifying the completed line distance and rendered total label...');
-        const expectedLineLength = GeoUtilities.getLength(new LineString(lineLonLat), Projection.PROJECTION_NAMES.LONLAT);
-        Test.assertIsEqual(result.line.geometryType, 'LineString');
-        Test.assertIsEqualWithinTolerance(result.line.length, expectedLineLength, 0.01);
-        Test.assertIsEqual(result.line.area, undefined);
-        Test.assertIsEqual(result.line.featureCount, 1);
-        Test.assertIsEqual(result.line.totalLabel.length > 0, true);
-
-        test.addStep('Verifying deactivation stops drawing without clearing the completed line...');
-        Test.assertIsEqual(result.deactivatedState.disabled, true);
-        Test.assertIsEqual(result.deactivatedState.activeDraw, false);
-        Test.assertIsEqual(result.deactivatedState.featureCount, 1);
-
-        test.addStep('Verifying the completed polygon perimeter, area, and two-line total label...');
-        const expectedPolygon = new Polygon(polygonLonLat);
-        Test.assertIsEqual(result.areaSelected, true);
-        Test.assertIsEqual(result.polygon.geometryType, 'Polygon');
-        Test.assertIsEqualWithinTolerance(
-          result.polygon.length,
-          GeoUtilities.getLength(expectedPolygon, Projection.PROJECTION_NAMES.LONLAT),
-          0.01
-        );
-        Test.assertIsDefined('polygon.area', result.polygon.area);
-        Test.assertIsEqualWithinTolerance(
-          result.polygon.area,
-          GeoUtilities.getArea(expectedPolygon, Projection.PROJECTION_NAMES.LONLAT),
-          10
-        );
-        Test.assertIsEqual(result.polygon.featureCount, 2);
-        Test.assertIsEqual(result.polygon.totalLabel.includes('\n'), true);
-        Test.assertIsEqual(result.clearEnabledBeforeClear, true);
-
-        test.addStep('Verifying Clear removes both measurements and stops the tool...');
-        Test.assertIsEqual(result.clearedState.featureCount, 0);
-        Test.assertIsEqual(result.clearedState.clearDisabled, true);
-        Test.assertIsEqual(result.clearedState.enableUnchecked, true);
-        Test.assertIsEqual(result.clearedState.activeDraw, false);
-      },
+      (test, result): void => MapTester.#assertMeasurementControls(test, result, lineLonLat, polygonLonLat),
       async (_test): Promise<void> => {
+        // Restore the language before clearing so a failed locale transition cannot leak into subsequent tests.
+        if (getStoreAppDisplayLanguage(mapId) !== displayLanguage) await mapViewer.setLanguage(displayLanguage);
+
         // Restore only the group and panel state this test owned, even when execution fails partway through.
         if (measurementStateModified) {
           mapController.stopActiveMeasurement();
@@ -971,14 +923,26 @@ export class MapTester extends GVAbstractTester {
             if (groupCreatedByTest) geometryApi.deleteGeometryGroup(MEASURE_GROUP_KEY);
           }
         }
+
+        // Close only a panel opened by this test, then restore the camera and marker affected by its clicks.
         if (
           panelStateCaptured &&
           measurementButton?.isConnected &&
           !wasPanelOpen &&
           measurementButton.getAttribute('aria-expanded') === 'true'
-        )
+        ) {
           measurementButton.click();
+        }
+
         await DomHelper.waitForReactIdle();
+        if (viewModified && originalCenter) mapViewer.getView().setCenter(originalCenter);
+        if (viewModified && originalResolution !== undefined) mapViewer.getView().setResolution(originalResolution);
+        if (mapClickedWhileDisabled) {
+          if (originalClickMarker) mapController.clickMarkerIconShow(originalClickMarker);
+          else mapController.clickMarkerIconHide();
+        }
+
+        // Restore focus last so panel and language renders cannot immediately move it again.
         if (originalFocus instanceof HTMLElement && originalFocus.isConnected) originalFocus.focus({ preventScroll: true });
       }
     );
@@ -3382,6 +3346,224 @@ export class MapTester extends GVAbstractTester {
   // #region PRIVATE METHODS - MEASUREMENT
 
   /**
+   * Completes a measurement fixture through the map viewport.
+   *
+   * @param geometryType - The drawing interaction to exercise
+   * @param lonLat - The unclosed fixture vertices in longitude/latitude
+   * @param expectedFeatureCount - The number of completed measurements expected afterward
+   */
+  async #drawMeasurementFixture(geometryType: TypeMeasurementGeometry, lonLat: Coordinate[], expectedFeatureCount: number): Promise<void> {
+    const viewer = this.getMapViewer();
+    const viewportSize = viewer.map.getSize();
+    if (!viewportSize) throw new TestError('Map size must be available to test measurement gestures');
+
+    // Convert geographic fixtures to actual viewport pixels and skip if the host map is too small to contain them.
+    const pixels = lonLat.map((coordinate) =>
+      viewer.map.getPixelFromCoordinate(Projection.transformFromLonLat(coordinate, viewer.getProjection()))
+    );
+    if (
+      pixels.some(
+        (pixel) =>
+          !pixel ||
+          !pixel.every(Number.isFinite) ||
+          pixel[0] < 0 ||
+          pixel[1] < 0 ||
+          pixel[0] >= viewportSize[0] ||
+          pixel[1] >= viewportSize[1]
+      )
+    ) {
+      throw new TestSkippedError(`The map viewport is too small for the ${geometryType} measurement fixture`);
+    }
+
+    // Separate vertices beyond OpenLayers' double-click interval; a line finishes with a double-click,
+    // whereas a polygon finishes by clicking its first vertex again.
+    const singleClickPixels = geometryType === 'LineString' ? pixels.slice(0, -1) : pixels;
+    for (const pixel of singleClickPixels) {
+      // eslint-disable-next-line no-await-in-loop -- Dispatch each vertex before starting the timing interval.
+      await this.simulateMapPointerClicks(pixel, 1);
+      // eslint-disable-next-line no-await-in-loop -- Prevent consecutive vertices from becoming a double-click.
+      await delay(300);
+    }
+    await this.simulateMapPointerClicks(
+      geometryType === 'LineString' ? pixels[pixels.length - 1] : pixels[0],
+      geometryType === 'LineString' ? 2 : 1
+    );
+
+    // The feature and its React-managed styles appear asynchronously after the finishing gesture.
+    await whenThisThen(
+      () => this.getGeometryApi().getGeometryGroup(MEASURE_GROUP_KEY).vectorLayer.getSource()?.getFeatures().length === expectedFeatureCount
+    );
+    await viewer.waitForRender();
+    await DomHelper.waitForReactIdle();
+  }
+
+  /**
+   * Reads the completed geometry, geodesic totals and rendered total label.
+   *
+   * @param geometryType - The completed measurement geometry type
+   * @param language - The language used to construct the expected label
+   * @returns The measurement and feature count captured from the group
+   */
+  #readDrawnMeasurement(geometryType: TypeMeasurementGeometry, language: TypeDisplayLanguage): TypeMeasurementDrawingSnapshot {
+    const viewer = this.getMapViewer();
+    const features = this.getGeometryApi().getGeometryGroup(MEASURE_GROUP_KEY).vectorLayer.getSource()?.getFeatures() ?? [];
+    const feature = features.find((candidate) => candidate.getGeometry()?.getType() === geometryType);
+    const geometry = feature?.getGeometry();
+    if (!feature || !(geometry instanceof LineString || geometry instanceof Polygon))
+      throw new TestError('The completed ' + geometryType + ' measurement was not added to the group');
+
+    // Compare the actual style text with a total derived from the completed geometry.
+    const measurement = GeoUtilities.getGeometryMeasurement(geometry, viewer.getProjection(), language);
+    if (!measurement) throw new TestError('The completed ' + geometryType + ' measurement has no measurable total');
+    const renderedStyles = feature.getStyleFunction()?.(feature, viewer.getView().getResolution() ?? 1) ?? [];
+    const styles = Array.isArray(renderedStyles) ? renderedStyles : [renderedStyles];
+    const expectedLabel = GeoUtilities.formatGeometryMeasurementLabel(measurement, true);
+    const totalLabel = styles.map((style) => style.getText()?.getText()).find((label): label is string => label === expectedLabel) ?? '';
+
+    return {
+      geometryType,
+      length: GeoUtilities.getLength(geometry, viewer.getProjection()),
+      area: geometry instanceof Polygon ? GeoUtilities.getArea(geometry, viewer.getProjection()) : undefined,
+      totalLabel,
+      featureCount: features.length,
+    };
+  }
+
+  /**
+   * Checks that both completed features retain their geometry and render localized segment and total labels.
+   *
+   * @param language - The language expected in the current feature styles
+   * @param originalGeometries - Copies captured before the language switches
+   * @returns Whether both features match their original coordinates and localized labels
+   */
+  #measurementLabelsMatch(language: TypeDisplayLanguage, originalGeometries: (Geometry | undefined)[]): boolean {
+    const viewer = this.getMapViewer();
+    const features = this.getGeometryApi().getGeometryGroup(MEASURE_GROUP_KEY).vectorLayer.getSource()?.getFeatures() ?? [];
+    if (features.length !== 2) return false;
+    return features.every((feature, featureIndex) => {
+      // Reject lost or changed geometry before comparing the text calculated from it.
+      const geometry = feature.getGeometry();
+      const original = originalGeometries[featureIndex];
+      if (!(geometry instanceof LineString || geometry instanceof Polygon)) return false;
+      if (!(original instanceof LineString || original instanceof Polygon)) return false;
+      if (JSON.stringify(geometry.getCoordinates()) !== JSON.stringify(original.getCoordinates())) return false;
+      const coordinates = geometry instanceof LineString ? geometry.getCoordinates() : geometry.getCoordinates()[0];
+      const measurement = GeoUtilities.getGeometryMeasurement(geometry, viewer.getProjection(), language);
+      if (!measurement) return false;
+
+      // Every consecutive segment and the complete total must appear among the feature's rendered text styles.
+      const styles = feature.getStyleFunction()?.(feature, viewer.getView().getResolution() ?? 1) ?? [];
+      const labels = (Array.isArray(styles) ? styles : [styles]).map((style) => style.getText()?.getText());
+      const segments = coordinates
+        .slice(1)
+        .map((coordinate, index) =>
+          formatLength(GeoUtilities.getLength(new LineString([coordinates[index], coordinate]), viewer.getProjection()), language)
+        );
+      return (
+        segments.every((label) => labels.includes(label)) && labels.includes(GeoUtilities.formatGeometryMeasurementLabel(measurement, true))
+      );
+    });
+  }
+
+  /**
+   * Switches locales and waits for existing measurement labels to be regenerated.
+   *
+   * @param test - The test receiving progress messages
+   * @returns One matching observation for each English/French/English transition
+   */
+  async #checkMeasurementLocalizedLabels(test: Test): Promise<boolean[]> {
+    const viewer = this.getMapViewer();
+    const features = this.getGeometryApi().getGeometryGroup(MEASURE_GROUP_KEY).vectorLayer.getSource()?.getFeatures() ?? [];
+
+    // Preserve independent geometry copies so a language change cannot hide a changed measurement value.
+    const originalGeometries = features.map((feature) => feature.getGeometry()?.clone());
+    const localizedLabels: boolean[] = [];
+    for (const language of ['en', 'fr', 'en'] as const) {
+      test.addStep(`Verifying measurement labels in ${language}...`);
+      // eslint-disable-next-line no-await-in-loop -- Complete each locale transition before starting the next.
+      await viewer.setLanguage(language);
+      // eslint-disable-next-line no-await-in-loop -- React updates feature styles after the language store.
+      await whenThisThen(() => this.#measurementLabelsMatch(language, originalGeometries));
+      localizedLabels.push(this.#measurementLabelsMatch(language, originalGeometries));
+    }
+    return localizedLabels;
+  }
+
+  /**
+   * Asserts the measurement control lifecycle, computed values and localized labels.
+   *
+   * @param test - The test receiving assertion progress
+   * @param result - The observations collected during execution
+   * @param lineLonLat - The expected geographic line vertices
+   * @param polygonLonLat - The expected closed geographic polygon ring
+   */
+  static #assertMeasurementControls(
+    test: Test,
+    result: TypeMeasurementControlsResult,
+    lineLonLat: Coordinate[],
+    polygonLonLat: Coordinate[][]
+  ): void {
+    // Verify that the actual controls start disabled before the user activates measurement.
+    test.addStep('Verifying the rendered measurement button and panel controls...');
+    Test.assertIsEqual(result.measurementButtonRendered, true);
+    Test.assertIsEqual(result.controlsRendered, true);
+    Test.assertIsEqual(result.initialControlState.enableUnchecked, true);
+    Test.assertIsEqual(result.initialControlState.segmentLabelsDisabled, true);
+    Test.assertIsEqual(result.initialControlState.lineDisabled, true);
+    Test.assertIsEqual(result.initialControlState.areaDisabled, true);
+    Test.assertIsEqual(result.initialControlState.clearDisabled, true);
+
+    // Activation must install the drawing interaction with line mode and segment labels available.
+    test.addStep('Verifying measurement activation and its default line mode...');
+    Test.assertIsEqual(result.activatedState.enabled, true);
+    Test.assertIsEqual(result.activatedState.activeDraw, true);
+    Test.assertIsEqual(result.activatedState.lineSelected, true);
+    Test.assertIsEqual(result.activatedState.segmentLabelsEnabled, true);
+
+    // Compare against a separately constructed geographic fixture, not just the rendered label.
+    test.addStep('Verifying the completed line distance and rendered total label...');
+    const expectedLineLength = GeoUtilities.getLength(new LineString(lineLonLat), Projection.PROJECTION_NAMES.LONLAT);
+    Test.assertIsEqual(result.line.geometryType, 'LineString');
+    Test.assertIsEqualWithinTolerance(result.line.length, expectedLineLength, 0.01);
+    Test.assertIsEqual(result.line.area, undefined);
+    Test.assertIsEqual(result.line.featureCount, 1);
+    Test.assertIsEqual(result.line.totalLabel.length > 0, true);
+
+    // The subsequent map click must not restart drawing or remove the completed line.
+    test.addStep('Verifying deactivation stops drawing without clearing the completed line...');
+    Test.assertIsEqual(result.deactivatedState.disabled, true);
+    Test.assertIsEqual(result.deactivatedState.activeDraw, false);
+    Test.assertIsEqual(result.deactivatedState.featureCount, 1);
+
+    // A polygon has both perimeter and area; its total label must contain both lines.
+    test.addStep('Verifying the completed polygon perimeter, area, and two-line total label...');
+    const expectedPolygon = new Polygon(polygonLonLat);
+    Test.assertIsEqual(result.areaSelected, true);
+    Test.assertIsEqual(result.polygon.geometryType, 'Polygon');
+    Test.assertIsEqualWithinTolerance(
+      result.polygon.length,
+      GeoUtilities.getLength(expectedPolygon, Projection.PROJECTION_NAMES.LONLAT),
+      0.01
+    );
+    Test.assertIsDefined('polygon.area', result.polygon.area);
+    Test.assertIsEqualWithinTolerance(result.polygon.area, GeoUtilities.getArea(expectedPolygon, Projection.PROJECTION_NAMES.LONLAT), 10);
+    Test.assertIsEqual(result.polygon.featureCount, 2);
+    Test.assertIsEqual(result.polygon.totalLabel.includes('\n'), true);
+    Test.assertIsEqual(result.clearEnabledBeforeClear, true);
+
+    // Existing geometries must regenerate segment and total labels in English, French and English.
+    test.addStep('Verifying localized measurement labels...');
+    Test.assertIsArrayEqual(result.localizedLabels, [true, true, true]);
+
+    // Clear must remove both features and leave the interaction disabled.
+    test.addStep('Verifying Clear removes both measurements and stops the tool...');
+    Test.assertIsEqual(result.clearedState.featureCount, 0);
+    Test.assertIsEqual(result.clearedState.clearDisabled, true);
+    Test.assertIsEqual(result.clearedState.enableUnchecked, true);
+    Test.assertIsEqual(result.clearedState.activeDraw, false);
+  }
+
+  /**
    * Gets the projection, longitude/latitude coordinates and geodesic measures of a line or polygon measurement.
    *
    * @param featureId - The measurement feature id
@@ -5041,6 +5223,7 @@ type TypeMeasurementControlsResult = {
   line: TypeMeasurementDrawingSnapshot;
   deactivatedState: { disabled: boolean; activeDraw: boolean; featureCount: number };
   polygon: TypeMeasurementDrawingSnapshot;
+  localizedLabels: boolean[];
   areaSelected: boolean;
   clearEnabledBeforeClear: boolean;
   clearedState: { featureCount: number; clearDisabled: boolean; enableUnchecked: boolean; activeDraw: boolean };

@@ -61,7 +61,7 @@ export class GVTestSuiteMapFunctions extends GVAbstractTestSuite {
       repetition stacking, individual and bulk removal, and close/reopen persistence<br/>
       <b>Basemap options</b> — Check transport labels and shading, basemap persistence across projection changes, and custom WMTS basemap isolation<br/>
       <b>Focus-sensitive interaction</b> — Check wheel zoom, touch pan, continuous rotation slider updates and the map-info rotation tooltip with exclusive page access<br/>
-      <b>Measurement controls</b> — Activate line and area tools, complete programmatic sketches, verify totals and clear them<br/>
+      <b>Measurement controls</b> — Draw line and area sketches with pointer clicks, check deactivation and localized labels, and clear them<br/>
       <b>Projection rendering</b> — Select LCC, Web Mercator and North Pole LAEA; verify reprojected GeoJSON coordinates and rendered features<br/>
       <b>Basemap selector</b> — Exercise selector choices and API-only OSM in each projection<br/>
       <b>Language inventory</b> — Switch to French then English and check navigation, Settings/About/Export labels, core-panel tabs and tooltips<br/>
