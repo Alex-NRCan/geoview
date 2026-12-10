@@ -719,6 +719,272 @@ export class MapTester extends GVAbstractTester {
   }
 
   /**
+   * Tests the rendered measurement controls, tool lifecycle, programmatic line/polygon draws, and clearing.
+   *
+   * The test requires an empty measurement group so the Clear action cannot destroy measurements owned by another test.
+   *
+   * @returns A promise that resolves with the control states and geodesic measurements
+   */
+  testMeasurementControlsAndDrawing(): Promise<Test<TypeMeasurementControlsResult>> {
+    const mapId = this.getMapId();
+    const mapViewer = this.getMapViewer();
+    const { mapController } = this.getControllersRegistry();
+    const geometryApi = this.getGeometryApi();
+    const displayLanguage = getStoreAppDisplayLanguage(mapId);
+    const originalFocus = DomHelper.getActiveElement();
+
+    // Keep the sketches near the default Canada-wide map center, separate from the shared Ottawa-area fixtures.
+    const lineLonLat: Coordinate[] = [
+      [-95, 59],
+      [-92, 60],
+      [-89, 59],
+    ];
+    const polygonLonLat: Coordinate[][] = [
+      [
+        [-94, 56],
+        [-90, 56],
+        [-90, 58],
+        [-94, 58],
+        [-94, 56],
+      ],
+    ];
+    let measurementButton: HTMLButtonElement | undefined;
+    let wasPanelOpen = false;
+    let panelStateCaptured = false;
+    let groupCreatedByTest = false;
+    let measurementStateModified = false;
+
+    return this.test(
+      'Test measurement controls, line and polygon totals, and clearing...',
+      async (test): Promise<TypeMeasurementControlsResult> => {
+        await mapViewer.waitForMapReady();
+
+        // The Clear control removes the full measurement group; skip rather than damage state from another test.
+        const initialFeatures = geometryApi.hasGeometryGroup(MEASURE_GROUP_KEY)
+          ? (geometryApi.getGeometryGroup(MEASURE_GROUP_KEY).vectorLayer.getSource()?.getFeatures() ?? [])
+          : [];
+        if (mapController.getActiveMeasurementDraw() || initialFeatures.length > 0)
+          throw new TestSkippedError('Measurement controls require no active sketch and an empty measurement group');
+        groupCreatedByTest = !geometryApi.hasGeometryGroup(MEASURE_GROUP_KEY);
+
+        test.addStep('Checking the rendered Measure navbar button...');
+        measurementButton = DomHelper.Drawer.getMeasurementButton(mapId);
+        if (!measurementButton) throw new TestError('The rendered measurement navbar button is missing');
+        const measurementButtonRendered = measurementButton.getClientRects().length > 0;
+        wasPanelOpen = measurementButton.getAttribute('aria-expanded') === 'true';
+        panelStateCaptured = true;
+        if (!wasPanelOpen) measurementButton.click();
+        await DomHelper.waitForReactIdle();
+
+        const clearButton = DomHelper.Drawer.getClearMeasurementsButton(mapId);
+        const panel = DomHelper.Drawer.getMeasurementPanel(mapId);
+        if (!clearButton || !panel) throw new TestError('The rendered measurement panel and Clear control are missing');
+        const checkboxes = DomHelper.Drawer.getMeasurementSwitches(mapId);
+        if (checkboxes.length !== 2) throw new TestError('Expected exactly two measurement switches, found ' + checkboxes.length);
+        const [enableSwitch, segmentLabelsSwitch] = checkboxes;
+        const lineButton = DomHelper.Drawer.getMeasurementTypeButton(mapId, 'line', displayLanguage);
+        const areaButton = DomHelper.Drawer.getMeasurementTypeButton(mapId, 'area', displayLanguage);
+        if (!lineButton || !areaButton) throw new TestError('The rendered line and area measurement controls are missing');
+
+        const controlsRendered =
+          panel.getClientRects().length > 0 &&
+          checkboxes.every((checkbox) => checkbox.getClientRects().length > 0) &&
+          lineButton.getClientRects().length > 0 &&
+          areaButton.getClientRects().length > 0 &&
+          clearButton.getClientRects().length > 0;
+        const initialControlState = {
+          enableUnchecked: !enableSwitch.checked,
+          segmentLabelsDisabled: segmentLabelsSwitch.disabled,
+          lineDisabled: lineButton.disabled,
+          areaDisabled: areaButton.disabled,
+          clearDisabled: clearButton.disabled,
+        };
+
+        test.addStep('Activating measurement and verifying the default line tool...');
+        measurementStateModified = true;
+        enableSwitch.click();
+        await DomHelper.waitForReactIdle();
+        const activatedState = {
+          enabled: enableSwitch.checked,
+          activeDraw: mapController.getActiveMeasurementDraw() !== undefined,
+          lineSelected: lineButton.getAttribute('aria-pressed') === 'true',
+          segmentLabelsEnabled: !segmentLabelsSwitch.disabled,
+        };
+
+        const lineDraw = mapController.getActiveMeasurementDraw();
+        if (!lineDraw) throw new TestError('Enabling measurement did not start a drawing interaction');
+        const lineCoordinates = lineLonLat.map((coordinate) => Projection.transformFromLonLat(coordinate, mapViewer.getProjection()));
+        lineDraw.appendCoordinates(lineCoordinates);
+        lineDraw.finishDrawing();
+
+        await mapViewer.waitForRender();
+        await DomHelper.waitForReactIdle();
+
+        const readMeasurement = (geometryType: TypeMeasurementGeometry): TypeMeasurementDrawingSnapshot => {
+          const features = geometryApi.getGeometryGroup(MEASURE_GROUP_KEY).vectorLayer.getSource()?.getFeatures() ?? [];
+          const feature = features.find((candidate) => candidate.getGeometry()?.getType() === geometryType);
+          const geometry = feature?.getGeometry();
+          if (!feature || !(geometry instanceof LineString || geometry instanceof Polygon))
+            throw new TestError('The completed ' + geometryType + ' measurement was not added to the group');
+          const measurement = GeoUtilities.getGeometryMeasurement(geometry, mapViewer.getProjection(), displayLanguage);
+          if (!measurement) throw new TestError('The completed ' + geometryType + ' measurement has no measurable total');
+          const renderedStyles = feature.getStyleFunction()?.(feature, mapViewer.getView().getResolution() ?? 1) ?? [];
+          const styles = Array.isArray(renderedStyles) ? renderedStyles : [renderedStyles];
+          const expectedLabel = GeoUtilities.formatGeometryMeasurementLabel(measurement, true);
+          const totalLabel =
+            styles.map((style) => style.getText()?.getText()).find((label): label is string => label === expectedLabel) ?? '';
+
+          return {
+            geometryType,
+            length: GeoUtilities.getLength(geometry, mapViewer.getProjection()),
+            area: geometry instanceof Polygon ? GeoUtilities.getArea(geometry, mapViewer.getProjection()) : undefined,
+            totalLabel,
+            featureCount: features.length,
+          };
+        };
+        const line = readMeasurement('LineString');
+
+        test.addStep('Deactivating measurement while keeping the completed line...');
+        enableSwitch.click();
+        await DomHelper.waitForReactIdle();
+        const deactivatedState = {
+          disabled: !enableSwitch.checked,
+          activeDraw: mapController.getActiveMeasurementDraw() !== undefined,
+          featureCount: geometryApi.getGeometryGroup(MEASURE_GROUP_KEY).vectorLayer.getSource()?.getFeatures().length ?? 0,
+        };
+
+        test.addStep('Reactivating measurement in area mode and completing a polygon...');
+        enableSwitch.click();
+        await DomHelper.waitForReactIdle();
+        areaButton.click();
+        await DomHelper.waitForReactIdle();
+        const areaDraw = mapController.getActiveMeasurementDraw();
+        if (!areaDraw) throw new TestError('Selecting area mode did not start a drawing interaction');
+        const polygonCoordinates = polygonLonLat[0]
+          .slice(0, -1)
+          .map((coordinate) => Projection.transformFromLonLat(coordinate, mapViewer.getProjection()));
+        areaDraw.appendCoordinates(polygonCoordinates);
+        areaDraw.finishDrawing();
+        await mapViewer.waitForRender();
+        await DomHelper.waitForReactIdle();
+        const polygon = readMeasurement('Polygon');
+
+        const areaSelected = areaButton.getAttribute('aria-pressed') === 'true';
+        const getClearButton = (): HTMLButtonElement | undefined => DomHelper.Drawer.getClearMeasurementsButton(mapId);
+        await whenThisThen(() => getClearButton()?.disabled === false);
+        const currentClearButton = getClearButton();
+        if (!currentClearButton) throw new TestError('The Clear control must remain mounted');
+        const clearEnabledBeforeClear = !currentClearButton.disabled;
+
+        test.addStep('Clearing the completed line and polygon measurements...');
+        currentClearButton.click();
+        await whenThisThen(
+          () =>
+            getClearButton()?.disabled === true &&
+            DomHelper.Drawer.getMeasurementEnableSwitch(mapId)?.checked === false &&
+            !mapController.getActiveMeasurementDraw()
+        );
+        await DomHelper.waitForReactIdle();
+        await mapViewer.waitForRender();
+        return {
+          measurementButtonRendered,
+          controlsRendered,
+          initialControlState,
+          activatedState,
+          line,
+          deactivatedState,
+          polygon,
+          areaSelected,
+          clearEnabledBeforeClear,
+          clearedState: {
+            featureCount: geometryApi.getGeometryGroup(MEASURE_GROUP_KEY).vectorLayer.getSource()?.getFeatures().length ?? 0,
+            clearDisabled: getClearButton()?.disabled === true,
+            enableUnchecked: DomHelper.Drawer.getMeasurementEnableSwitch(mapId)?.checked === false,
+            activeDraw: mapController.getActiveMeasurementDraw() !== undefined,
+          },
+        };
+      },
+      (test, result): void => {
+        // Validate the actual map-scoped controls and their initial disabled/selected states.
+        test.addStep('Verifying the rendered measurement button and panel controls...');
+        Test.assertIsEqual(result.measurementButtonRendered, true);
+        Test.assertIsEqual(result.controlsRendered, true);
+        Test.assertIsEqual(result.initialControlState.enableUnchecked, true);
+        Test.assertIsEqual(result.initialControlState.segmentLabelsDisabled, true);
+        Test.assertIsEqual(result.initialControlState.lineDisabled, true);
+        Test.assertIsEqual(result.initialControlState.areaDisabled, true);
+        Test.assertIsEqual(result.initialControlState.clearDisabled, true);
+
+        test.addStep('Verifying measurement activation and its default line mode...');
+        Test.assertIsEqual(result.activatedState.enabled, true);
+        Test.assertIsEqual(result.activatedState.activeDraw, true);
+        Test.assertIsEqual(result.activatedState.lineSelected, true);
+        Test.assertIsEqual(result.activatedState.segmentLabelsEnabled, true);
+
+        test.addStep('Verifying the completed line distance and rendered total label...');
+        const expectedLineLength = GeoUtilities.getLength(new LineString(lineLonLat), Projection.PROJECTION_NAMES.LONLAT);
+        Test.assertIsEqual(result.line.geometryType, 'LineString');
+        Test.assertIsEqualWithinTolerance(result.line.length, expectedLineLength, 0.01);
+        Test.assertIsEqual(result.line.area, undefined);
+        Test.assertIsEqual(result.line.featureCount, 1);
+        Test.assertIsEqual(result.line.totalLabel.length > 0, true);
+
+        test.addStep('Verifying deactivation stops drawing without clearing the completed line...');
+        Test.assertIsEqual(result.deactivatedState.disabled, true);
+        Test.assertIsEqual(result.deactivatedState.activeDraw, false);
+        Test.assertIsEqual(result.deactivatedState.featureCount, 1);
+
+        test.addStep('Verifying the completed polygon perimeter, area, and two-line total label...');
+        const expectedPolygon = new Polygon(polygonLonLat);
+        Test.assertIsEqual(result.areaSelected, true);
+        Test.assertIsEqual(result.polygon.geometryType, 'Polygon');
+        Test.assertIsEqualWithinTolerance(
+          result.polygon.length,
+          GeoUtilities.getLength(expectedPolygon, Projection.PROJECTION_NAMES.LONLAT),
+          0.01
+        );
+        Test.assertIsDefined('polygon.area', result.polygon.area);
+        Test.assertIsEqualWithinTolerance(
+          result.polygon.area,
+          GeoUtilities.getArea(expectedPolygon, Projection.PROJECTION_NAMES.LONLAT),
+          10
+        );
+        Test.assertIsEqual(result.polygon.featureCount, 2);
+        Test.assertIsEqual(result.polygon.totalLabel.includes('\n'), true);
+        Test.assertIsEqual(result.clearEnabledBeforeClear, true);
+
+        test.addStep('Verifying Clear removes both measurements and stops the tool...');
+        Test.assertIsEqual(result.clearedState.featureCount, 0);
+        Test.assertIsEqual(result.clearedState.clearDisabled, true);
+        Test.assertIsEqual(result.clearedState.enableUnchecked, true);
+        Test.assertIsEqual(result.clearedState.activeDraw, false);
+      },
+      async (_test): Promise<void> => {
+        // Restore only the group and panel state this test owned, even when execution fails partway through.
+        if (measurementStateModified) {
+          mapController.stopActiveMeasurement();
+          const clearButton = DomHelper.Drawer.getClearMeasurementsButton(mapId);
+          if (clearButton && !clearButton.disabled) clearButton.click();
+          await DomHelper.waitForReactIdle();
+          if (geometryApi.hasGeometryGroup(MEASURE_GROUP_KEY)) {
+            geometryApi.deleteGeometriesFromGroup(MEASURE_GROUP_KEY);
+            if (groupCreatedByTest) geometryApi.deleteGeometryGroup(MEASURE_GROUP_KEY);
+          }
+        }
+        if (
+          panelStateCaptured &&
+          measurementButton?.isConnected &&
+          !wasPanelOpen &&
+          measurementButton.getAttribute('aria-expanded') === 'true'
+        )
+          measurementButton.click();
+        await DomHelper.waitForReactIdle();
+        if (originalFocus instanceof HTMLElement && originalFocus.isConnected) originalFocus.focus({ preventScroll: true });
+      }
+    );
+  }
+
+  /**
    * Tests the projection selector and actual feature rendering in one supported projection.
    *
    * @param projection - The destination selected through the navbar
@@ -2266,8 +2532,7 @@ export class MapTester extends GVAbstractTester {
               () =>
                 alternate.getAttribute('aria-pressed') === 'true' &&
                 viewer.basemap.activeBasemap !== previousBasemap &&
-                getStoreMapCurrentBasemapOptions(mapId).basemapId === 'imagery',
-              TestConstants.UI_STATE_TIMEOUT_MS
+                getStoreMapCurrentBasemapOptions(mapId).basemapId === 'imagery'
             );
           }
           test.addStep(`Selecting ${options.basemapId} in EPSG:${projection}...`);
@@ -2278,8 +2543,7 @@ export class MapTester extends GVAbstractTester {
             () =>
               button.getAttribute('aria-pressed') === 'true' &&
               viewer.basemap.activeBasemap !== previousBasemap &&
-              JSON.stringify(getStoreMapCurrentBasemapOptions(mapId)) === JSON.stringify(options),
-            TestConstants.UI_STATE_TIMEOUT_MS
+              JSON.stringify(getStoreMapCurrentBasemapOptions(mapId)) === JSON.stringify(options)
           );
           checks.push(...this.#captureBasemapChecks(options, projection));
           checks.push({ label: `${options.basemapId} selector pressed`, passed: button.getAttribute('aria-pressed') === 'true' });
@@ -2309,10 +2573,7 @@ export class MapTester extends GVAbstractTester {
             if (button.getAttribute('aria-pressed') !== 'true') {
               const previousBasemap = viewer.basemap.activeBasemap;
               button.click();
-              await whenThisThen(
-                () => button.getAttribute('aria-pressed') === 'true' && viewer.basemap.activeBasemap !== previousBasemap,
-                TestConstants.UI_STATE_TIMEOUT_MS
-              );
+              await whenThisThen(() => button.getAttribute('aria-pressed') === 'true' && viewer.basemap.activeBasemap !== previousBasemap);
             }
           }
           await mapController.setBasemap(originalOptions);
@@ -2734,6 +2995,8 @@ export class MapTester extends GVAbstractTester {
           case 'reset':
           case 'fix-north':
             return this.#checkRotationPanel(test, scenario, rotationButton, panelInitiallyOpen);
+          case 'slider':
+            return this.#checkRotationSlider(test, rotationButton, panelInitiallyOpen);
         }
       },
       (test, checks): void => {
@@ -3779,6 +4042,101 @@ export class MapTester extends GVAbstractTester {
   }
 
   /**
+   * Drags the rotation slider and checks both live movement and the map-info tooltip.
+   *
+   * @param test - The test recording the observations
+   * @param rotationButton - The navbar button opening the panel
+   * @param panelInitiallyOpen - Whether the panel was already open
+   * @returns Named control and tooltip checks
+   */
+  async #checkRotationSlider(test: Test, rotationButton: HTMLButtonElement, panelInitiallyOpen: boolean): Promise<NorthIndicatorCheck[]> {
+    const viewer = this.getMapViewer();
+    const mapId = this.getMapId();
+
+    // Keep an already-open panel open; otherwise open it and wait until its controls have mounted.
+    if (!panelInitiallyOpen) rotationButton.click();
+    const reset = await DomHelper.waitForRotationResetButton(mapId);
+    const panel = reset.closest<HTMLElement>('[role="dialog"]');
+
+    // Scope the slider lookup to the rotation dialog so another viewer or control cannot be selected.
+    const slider = panel?.querySelector<HTMLInputElement>('input[type="range"]');
+    const rail = slider?.closest<HTMLElement>('.MuiSlider-root');
+    if (!slider || !rail || slider.disabled) throw new TestError('An enabled rotation slider must be rendered');
+
+    // Send a held mouse drag through the slider so MUI's document listeners receive both intermediate moves.
+    // Sample before mouseup: a slider that rotates only on release must fail both observations.
+    const rect = rail.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) throw new TestError('The rotation slider must have visible dimensions');
+    const y = rect.top + rect.height / 2;
+
+    // Use one primary pointer throughout the gesture; events bubble to the slider's drag listeners.
+    // Fractions of the rail correspond to angles on the slider's -180° to 180° range.
+    const sendPointer = (type: string, fraction: number, buttons: number): void => {
+      rail.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+          button: 0,
+          buttons,
+          clientX: rect.left + rect.width * fraction,
+          clientY: y,
+        })
+      );
+    };
+    const checks: NorthIndicatorCheck[] = [];
+    test.addStep('Dragging the rotation slider without releasing...');
+
+    // Begin at zero, then observe 45° while the pointer remains pressed.
+    sendPointer('pointerdown', 0.5, 1);
+    try {
+      sendPointer('pointermove', 0.625, 1);
+      await whenThisThen(() => Math.abs(viewer.getView().getRotation() - Math.PI / 4) < 0.04);
+      checks.push({
+        label: 'Slider rotates the map to 45 degrees before release',
+        passed: Math.abs(viewer.getView().getRotation() - Math.PI / 4) < 0.04,
+      });
+
+      // Move again to 90° without releasing to verify successive updates, allowing for slider rounding.
+      sendPointer('pointermove', 0.75, 1);
+      await whenThisThen(() => Math.abs(viewer.getView().getRotation() - Math.PI / 2) < 0.04);
+      checks.push({
+        label: 'Slider continues rotating to 90 degrees before release',
+        passed: Math.abs(viewer.getView().getRotation() - Math.PI / 2) < 0.04,
+      });
+    } finally {
+      // Release even if a wait fails so the slider does not retain an active drag.
+      sendPointer('pointerup', 0.75, 0);
+    }
+
+    // The map-info note and its actual hovered tooltip must both reflect the newly selected angle.
+    // Close the slider panel first so its own value tooltip cannot be mistaken for the map-info tooltip.
+    rotationButton.click();
+    await whenThisThen(() => rotationButton.getAttribute('aria-expanded') === 'false');
+    await DomHelper.waitForReactIdle();
+    const note = DomHelper.queryGVSelector(mapId, `.map-info-rotation-${mapId}`)?.parentElement;
+    if (!note) throw new TestError('The map-info rotation indicator must be rendered');
+
+    // Wait for the map-info store update before hovering, and use the viewer language for the expected label.
+    const prefix = getLocalizedMessage(viewer.getDisplayLanguage(), 'mapctrl.rotation.rotation');
+    await whenThisThen(() => note.getAttribute('aria-label')?.includes(`${prefix}: 90°`));
+    test.addStep('Checking the map-info rotation tooltip...');
+    try {
+      const tooltip = await DomHelper.waitForButtonTooltip(note);
+      checks.push({
+        label: 'Map-info tooltip displays the current 90-degree rotation',
+        passed: tooltip.textContent?.includes(`${prefix}: 90°`) === true,
+      });
+    } finally {
+      // End the synthetic hover even on failure; the caller restores the incoming panel and view state.
+      DomHelper.endButtonHover(note);
+    }
+    return checks;
+  }
+
+  /**
    * Reads actual north indicator visibility and rendered direction after map and UI updates.
    *
    * @returns Pixel-space visibility and arrow-direction observations
@@ -4654,6 +5012,40 @@ export class MapTester extends GVAbstractTester {
 
 // #region TYPES AND INTERFACES
 
+/** Geometry and rendered total captured after completing a measurement through the navbar tool. */
+type TypeMeasurementDrawingSnapshot = {
+  /** The completed measurement geometry type. */
+  geometryType: TypeMeasurementGeometry;
+  /** The geodesic length or polygon perimeter in meters. */
+  length: number;
+  /** The geodesic polygon area in square meters. */
+  area: number | undefined;
+  /** The total text emitted by the feature's OpenLayers render style. */
+  totalLabel: string;
+  /** Number of features in the measurement group when this snapshot was captured. */
+  featureCount: number;
+};
+
+/** Rendered measurement controls and lifecycle observations. */
+type TypeMeasurementControlsResult = {
+  measurementButtonRendered: boolean;
+  controlsRendered: boolean;
+  initialControlState: {
+    enableUnchecked: boolean;
+    segmentLabelsDisabled: boolean;
+    lineDisabled: boolean;
+    areaDisabled: boolean;
+    clearDisabled: boolean;
+  };
+  activatedState: { enabled: boolean; activeDraw: boolean; lineSelected: boolean; segmentLabelsEnabled: boolean };
+  line: TypeMeasurementDrawingSnapshot;
+  deactivatedState: { disabled: boolean; activeDraw: boolean; featureCount: number };
+  polygon: TypeMeasurementDrawingSnapshot;
+  areaSelected: boolean;
+  clearEnabledBeforeClear: boolean;
+  clearedState: { featureCount: number; clearDisabled: boolean; enableUnchecked: boolean; activeDraw: boolean };
+};
+
 /** Geometry types supported by the reprojection measurement test. */
 type TypeMeasurementGeometry = 'LineString' | 'Polygon';
 
@@ -4744,7 +5136,7 @@ type TypeMapInteractionFixture = {
 };
 
 /** Map rotation checklist scenarios. */
-type MapRotationScenario = 'lcc-bearing' | 'lcc-arrow' | 'wm-arrow' | 'polar-rotation' | 'reset' | 'fix-north';
+type MapRotationScenario = 'lcc-bearing' | 'lcc-arrow' | 'wm-arrow' | 'polar-rotation' | 'reset' | 'fix-north' | 'slider';
 
 /** Rendered north indicator observations for a completed map view. */
 type NorthIndicatorSnapshot = {

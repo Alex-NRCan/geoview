@@ -662,6 +662,46 @@ export class MapConfigTester extends GVAbstractTester {
   }
 
   /**
+   * Tests that a custom navbar renders only the configured zoom and rotation controls.
+   *
+   * @returns A promise that resolves when the test completes
+   */
+  testCustomNavBarZoomAndRotation(): Promise<Test> {
+    const mapId = this.getMapId();
+
+    return this.test<MapViewer>(
+      'Test custom navbar renders only zoom and rotation',
+      async (test) => {
+        // Recreate the viewer with the same explicit control list as the release-testing page.
+        const viewer = await this.#helperCreateMapConfig(test, mapId, { navBar: ['zoom', 'rotation'] });
+        await DomHelper.waitForReactIdle();
+        return viewer;
+      },
+      (test, viewer) => {
+        // Check the actual rendered buttons, not just the normalized configuration in the store.
+        test.addStep('Verifying the custom navbar controls...');
+        const navBar = DomHelper.getNavBar(mapId);
+        if (!navBar) throw new TestError('The custom navbar must be rendered');
+        const buttons = Array.from(navBar.querySelectorAll<HTMLButtonElement>('button'));
+        const rotationLabel = getLocalizedMessage(viewer.getDisplayLanguage(), 'mapnav.rotation.title');
+        Test.assertIsArrayLengthEqual(buttons, 3);
+        Test.assertIsEqual(
+          buttons.some((button) => button === DomHelper.getButtonZoomIn(mapId)),
+          true
+        );
+        Test.assertIsEqual(
+          buttons.some((button) => button === DomHelper.getButtonZoomOut(mapId)),
+          true
+        );
+        Test.assertIsEqual(
+          buttons.some((button) => button.getAttribute('aria-label') === rotationLabel),
+          true
+        );
+      }
+    );
+  }
+
+  /**
    * Test that a map configured with the static interaction ignores panning and zooming gestures.
    *
    * @returns A promise that resolves when the test completes
@@ -1660,7 +1700,7 @@ export class MapConfigTester extends GVAbstractTester {
   }
 
   /**
-   * Tests that after zoomToInitialExtent the map center is approximately at homeView coordinates.
+   * Tests that the Home button navigates from the initial view to the configured home view.
    *
    * @returns A promise that resolves when the test completes
    */
@@ -1670,8 +1710,8 @@ export class MapConfigTester extends GVAbstractTester {
     const EXPECTED_HOME_LAT = 60;
     const TOLERANCE_DEGREES = 5;
 
-    return this.test(
-      'Test zoomToInitialExtent() navigates center to homeView coordinates ≈ [-95, 60]',
+    return this.test<MapViewer>(
+      'Test Home button navigates to the configured homeView',
       async (test) => {
         // Create the mapViewer with distinct initialView and homeView
         const viewSettingsConfig = {
@@ -1683,13 +1723,32 @@ export class MapConfigTester extends GVAbstractTester {
         // Create a new map viewer from a new config
         const mapViewer = await this.#helperCreateMapConfig(test, mapId, { map: { viewSettings: viewSettingsConfig } });
 
-        // Call zoomToInitialExtent which navigates to homeView
-        test.addStep('Calling zoomToInitialExtent() to navigate to homeView...');
-        await this.getControllersRegistry().mapController.zoomToInitialExtent(TestConstants.USE_ZOOM_ANIMATION);
+        // The configured initial zoom differs from home, so an ignored click cannot pass.
+        const view = mapViewer.getView();
+        await whenThisThen(() => Math.abs((view.getZoom() ?? 0) - 7) < 0.001 && !view.getAnimating());
+
+        // Click the rendered control rather than calling its controller directly. Its handler is asynchronous;
+        // wait for the requested zoom and animation completion before reading the view or store.
+        await DomHelper.waitForReactIdle();
+        const button = DomHelper.getGVElementById<HTMLButtonElement>(mapId, 'button-home');
+        if (!button) throw new TestError('The Home navbar button must be rendered');
+        test.addStep('Clicking the Home navbar button...');
+        button.click();
+        await whenThisThen(() => Math.abs((view.getZoom() ?? 0) - 4) < 0.001 && !view.getAnimating());
+        await whenThisThen(() => {
+          const center = getStoreMapStateJson(mapId).mapCenterCoordinates;
+          if (!center) return false;
+          const [lon, lat] = Projection.transformPoints([center], 'EPSG:3978', Projection.PROJECTION_NAMES.LONLAT)[0];
+          return Math.abs(lon - EXPECTED_HOME_LON) <= TOLERANCE_DEGREES && Math.abs(lat - EXPECTED_HOME_LAT) <= TOLERANCE_DEGREES;
+        });
 
         return mapViewer;
       },
-      (test) => {
+      (test, mapViewer) => {
+        // Verify zoom as well as center: either can be incorrect even if the other reached home.
+        test.addStep('Verifying the home zoom...');
+        Test.assertIsEqualWithinTolerance(mapViewer.getView().getZoom() ?? 0, 4, 0.001);
+
         // Get the center from the store (in map projection coordinates)
         test.addStep('Getting center coordinates from store...');
         const { mapCenterCoordinates } = getStoreMapStateJson(mapId);

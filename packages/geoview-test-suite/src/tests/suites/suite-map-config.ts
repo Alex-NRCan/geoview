@@ -54,7 +54,7 @@ export class GVTestSuiteMapConfig extends GVAbstractTestSuite {
       <b>Details</b> — Query Ontario, hide and restore its layer, toggle the Alberta legend class, and zoom to a feature<br/>
       <b>Footer and app bar</b> — Preselect Data Table in each bar, resolve a GeoCore UUID to its first selected layer,
       check loaded table data, default and empty tab lists, and duplicate-panel removal from footer components with one warning<br/>
-      <b>Navigation and initial view</b> — Compare omitted nav-bar defaults with an empty controls array. In static mode,
+      <b>Navigation and initial view</b> — Compare omitted nav-bar defaults with an empty controls array and verify a custom zoom/rotation navbar. In static mode,
       verify inactive interactions, no zoom buttons or click marker, and unchanged center/resolution after gestures.
       Fit and center the initial extent on configured layer IDs; check Ottawa and Toronto point markers<br/>
       <b>View settings</b> — Clamp zoom to 6-8, distinguish initial zoom 7 from home zoom 4 and check home coordinates.
@@ -87,7 +87,7 @@ export class GVTestSuiteMapConfig extends GVAbstractTestSuite {
    * @returns The number of active full-suite tester calls, excluding debug-only calls
    */
   override getTestsTotalFinal(): number {
-    return 75;
+    return 76;
   }
 
   /**
@@ -147,6 +147,7 @@ export class GVTestSuiteMapConfig extends GVAbstractTestSuite {
 
     // Test navBar with empty components has zoom and rotate
     await this.#mapConfigTester.testEmptyNavBarHasZoomRotate();
+    await this.#mapConfigTester.testCustomNavBarZoomAndRotation();
 
     // Test static interaction ignores pan and zoom gestures
     await this.#mapConfigTester.testStaticMapBlocksInput();

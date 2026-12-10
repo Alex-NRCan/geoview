@@ -2,7 +2,7 @@
 // GV This file is meant to hold a complex abstract class with nested-classes to separate DOM-related utilities for GeoView maps.
 import type { TypeDisplayLanguage } from '@/api/types/map-schema-types';
 import type { TypeContainerBox, TypeHTMLElement } from '@/core/types/global-types';
-import { delay, doTimeout, whenThisThen } from '@/core/utils/utilities';
+import { delay, doTimeout, getLocalizedMessage, whenThisThen } from '@/core/utils/utilities';
 import { logger } from '@/core/utils/logger';
 import { DateMgt } from '@/core/utils/date-mgt';
 import { CONTAINER_TYPE, PAGE_SCROLL_GAP_PX, OL_ZOOM_PIXEL_PADDING, TABS, TIMEOUT, type TypeMapFitPadding } from '@/core/utils/constant';
@@ -1588,13 +1588,13 @@ export abstract class DomHelper {
   }
 
   /**
-   * Builds the DOM id for a map's measurement button.
+   * Gets the map's measurement button.
    *
    * @param mapId - The map identifier
-   * @returns The map-scoped measurement button id
+   * @returns The measurement button element, or undefined when it is not present
    */
-  static getButtonMeasurement(mapId: string): HTMLElement | undefined {
-    return this.getGVElementById(mapId, 'button-measurement');
+  static getButtonMeasurement(mapId: string): HTMLButtonElement | undefined {
+    return this.getGVElementById<HTMLButtonElement>(mapId, 'button-measurement');
   }
 
   /**
@@ -1613,8 +1613,8 @@ export abstract class DomHelper {
    * @param mapId - The map identifier
    * @returns The clear measurements button element, or undefined when it is not present
    */
-  static getButtonClearMeasurements(mapId: string): HTMLElement | undefined {
-    return this.getGVElementById(mapId, 'button-clear-measurements');
+  static getButtonClearMeasurements(mapId: string): HTMLButtonElement | undefined {
+    return this.getGVElementById<HTMLButtonElement>(mapId, 'button-clear-measurements');
   }
 
   /**
@@ -2602,7 +2602,7 @@ export abstract class DomHelper {
    * @returns The map-scoped drawer draw button id
    */
   static buildDrawerDrawButtonId(mapId: string): string {
-    return this.buildGVElementId(mapId, 'drawer-draw');
+    return this.Drawer.buildDrawButtonId(mapId);
   }
 
   /**
@@ -2612,7 +2612,7 @@ export abstract class DomHelper {
    * @returns The drawer draw button element, or undefined when it is not present
    */
   static getDrawerDrawButton(mapId: string): HTMLElement | undefined {
-    return this.getGVElementById(mapId, 'drawer-draw');
+    return this.Drawer.getDrawButton(mapId);
   }
 
   /**
@@ -2622,7 +2622,7 @@ export abstract class DomHelper {
    * @returns The map-scoped drawer edit button id
    */
   static buildDrawerEditButtonId(mapId: string): string {
-    return this.buildGVElementId(mapId, 'drawer-edit');
+    return this.Drawer.buildEditButtonId(mapId);
   }
 
   /**
@@ -2632,8 +2632,117 @@ export abstract class DomHelper {
    * @returns The drawer edit button element, or undefined when it is not present
    */
   static getDrawerEditButton(mapId: string): HTMLElement | undefined {
-    return this.getGVElementById(mapId, 'drawer-edit');
+    return this.Drawer.getEditButton(mapId);
   }
+
+  static readonly Drawer = class Drawer {
+    /**
+     * Builds the map-scoped Drawer draw button id.
+     *
+     * @param mapId - The map identifier
+     * @returns The draw button id
+     */
+    static buildDrawButtonId(mapId: string): string {
+      return DomHelper.buildGVElementId(mapId, 'drawer-draw');
+    }
+
+    /**
+     * Gets the Drawer draw button.
+     *
+     * @param mapId - The map identifier
+     * @returns The draw button, if rendered
+     */
+    static getDrawButton(mapId: string): HTMLElement | undefined {
+      return DomHelper.getGVElementById(mapId, 'drawer-draw');
+    }
+
+    /**
+     * Builds the map-scoped Drawer edit button id.
+     *
+     * @param mapId - The map identifier
+     * @returns The edit button id
+     */
+    static buildEditButtonId(mapId: string): string {
+      return DomHelper.buildGVElementId(mapId, 'drawer-edit');
+    }
+
+    /**
+     * Gets the Drawer edit button.
+     *
+     * @param mapId - The map identifier
+     * @returns The edit button, if rendered
+     */
+    static getEditButton(mapId: string): HTMLElement | undefined {
+      return DomHelper.getGVElementById(mapId, 'drawer-edit');
+    }
+
+    /**
+     * Gets the core Measure navbar button.
+     *
+     * @param mapId - The map identifier
+     * @returns The measurement button, if rendered
+     */
+    static getMeasurementButton(mapId: string): HTMLButtonElement | undefined {
+      return DomHelper.getButtonMeasurement(mapId);
+    }
+
+    /**
+     * Gets the core Measure panel's Clear button.
+     *
+     * @param mapId - The map identifier
+     * @returns The Clear button, if rendered
+     */
+    static getClearMeasurementsButton(mapId: string): HTMLButtonElement | undefined {
+      return DomHelper.getButtonClearMeasurements(mapId);
+    }
+
+    /**
+     * Gets the dialog containing the core Measure controls.
+     *
+     * @param mapId - The map identifier
+     * @returns The measurement dialog, if rendered
+     */
+    static getMeasurementPanel(mapId: string): HTMLElement | undefined {
+      return this.getClearMeasurementsButton(mapId)?.closest<HTMLElement>('[role="dialog"]') ?? undefined;
+    }
+
+    /**
+     * Gets the core Measure panel switches in their displayed order.
+     *
+     * @param mapId - The map identifier
+     * @returns The measurement switches, or an empty array when the panel is absent
+     */
+    static getMeasurementSwitches(mapId: string): HTMLInputElement[] {
+      const panel = this.getMeasurementPanel(mapId);
+      return panel ? Array.from(panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) : [];
+    }
+
+    /**
+     * Gets the core Measure panel's enable switch.
+     *
+     * @param mapId - The map identifier
+     * @returns The enable switch, if rendered
+     */
+    static getMeasurementEnableSwitch(mapId: string): HTMLInputElement | undefined {
+      return this.getMeasurementSwitches(mapId)[0];
+    }
+
+    /**
+     * Gets a core Measure geometry-type button by its localized accessible label.
+     *
+     * @param mapId - The map identifier
+     * @param type - The measurement geometry type
+     * @param language - The viewer's display language
+     * @returns The matching button, if rendered
+     */
+    static getMeasurementTypeButton(mapId: string, type: 'line' | 'area', language: TypeDisplayLanguage): HTMLButtonElement | undefined {
+      const panel = this.getMeasurementPanel(mapId);
+      const label = getLocalizedMessage(language, `measurement.${type}`);
+      return panel
+        ? Array.from(panel.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.getAttribute('aria-label') === label)
+        : undefined;
+    }
+  };
 
   // #endregion DRAWER SPECIFIC
 

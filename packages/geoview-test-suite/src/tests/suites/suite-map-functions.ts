@@ -60,7 +60,8 @@ export class GVTestSuiteMapFunctions extends GVAbstractTestSuite {
       <b>Notifications</b> — Check the badge and panel, success/info/warning/error icons and snackbar auto-dismissal, notification-only delivery,
       repetition stacking, individual and bulk removal, and close/reopen persistence<br/>
       <b>Basemap options</b> — Check transport labels and shading, basemap persistence across projection changes, and custom WMTS basemap isolation<br/>
-      <b>Focus-sensitive interaction</b> — Check wheel zoom and touch pan with exclusive page access<br/>
+      <b>Focus-sensitive interaction</b> — Check wheel zoom, touch pan, continuous rotation slider updates and the map-info rotation tooltip with exclusive page access<br/>
+      <b>Measurement controls</b> — Activate line and area tools, complete programmatic sketches, verify totals and clear them<br/>
       <b>Projection rendering</b> — Select LCC, Web Mercator and North Pole LAEA; verify reprojected GeoJSON coordinates and rendered features<br/>
       <b>Basemap selector</b> — Exercise selector choices and API-only OSM in each projection<br/>
       <b>Language inventory</b> — Switch to French then English and check navigation, Settings/About/Export labels, core-panel tabs and tooltips<br/>
@@ -76,7 +77,7 @@ export class GVTestSuiteMapFunctions extends GVAbstractTestSuite {
    * @returns The number of active full-suite tester calls, excluding debug-only calls
    */
   override getTestsTotalFinal(): number {
-    return 74;
+    return 76;
   }
 
   /**
@@ -220,6 +221,12 @@ export class GVTestSuiteMapFunctions extends GVAbstractTestSuite {
     // Wheel zoom requires focusing the map and touch pan requires blurring it: both change document focus, so they need the lock.
     await this.#mapTester.testMapInteraction('scroll-zoom');
     await this.#mapTester.testMapInteraction('touch-pan');
+
+    // The rotation slider captures focus and its tooltip uses a document-level portal.
+    await this.#mapTester.testMapRotation('slider');
+
+    // Measure opens a focus-trapped panel and clears only its own fixtures; retain page exclusivity.
+    await this.#mapTester.testMeasurementControlsAndDrawing();
 
     // Projection state is map-scoped, but the selector focuses buttons and cleanup restores document focus.
     // Keep these cases after the page lock so they cannot steal focus from another suite's focus assertions.
