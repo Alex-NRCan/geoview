@@ -54,7 +54,7 @@ Depending on the viewer configuration, the map's bottom right corner contains th
 | <img src="{{assetsURL}}/img/guide/navigation/home.svg" alt="An icon representing the Initial extent function" />          | Zoom to initial extent | Zoom and pan map such that initial extent is visible.                                                                                                                                                                                                                 |
 | <img src="{{assetsURL}}/img/guide/navigation/measure.svg" alt="An icon representing the Measure function" />              | Measure                | Measure distances and areas on the map. Toggle between distance (line) and area (polygon) modes. See [Measure](#measure) for mouse and keyboard instructions.                                                                                                         |
 | <img src="{{assetsURL}}/img/guide/navigation/basemapSelect.svg" alt="An icon representing the Change Basemap function" /> | Change Basemap         | Change the basemap.                                                                                                                                                                                                                                                   |
-| <img src="{{assetsURL}}/img/guide/navigation/projection.svg" alt="An icon representing the Change Projection function" /> | Change Projection      | Change the map projection between Web Mercator, LCC and North Pole LAEA Canada.                                                                                                                                                                                                               |
+| <img src="{{assetsURL}}/img/guide/navigation/projection.svg" alt="An icon representing the Change Projection function" /> | Change Projection      | Change the map projection between Web Mercator, LCC and North Pole LAEA Canada.                                                                                                                                                                                       |
 
 You can also pan the map by using your left, right, up and down arrow keys, or by click-holding on the map and dragging. Using the mouse scroll wheel while hovering over the map will zoom the map in/out.
 
@@ -157,16 +157,16 @@ When the drawer package is enabled, drawing and geometry editing tools become av
 
 ## Drawing Mode
 
-Activate drawing mode by clicking the **Draw** button in the navigation bar or pressing **Alt+D**. Select a geometry type, then:
+Activate drawing mode by clicking the **Draw** button in the navigation bar or, when shortcuts are enabled, pressing **D**. Select a geometry type, then:
 
 An on-map hint explains the steps for every geometry, including the second coordinate for circles, rectangles, and stars. With keyboard navigation enabled, the hint shows the keyboard steps, starting with **Ctrl+M** to focus the map.
 
-- **Mouse**: Click on the map to place vertices. Double-click to finish multi-vertex geometries (lines, polygons). After the first click, you can also press **Enter** or **Spacebar** to place a vertex at the mouse pointer, and **Shift+Enter** or **Shift+Spacebar** to finish.
+- **Mouse**: Click on the map to place vertices. Double-click to finish multi-vertex geometries (lines, polygons). After the first click, you can also press **Enter** or **Spacebar** to place a vertex at the mouse pointer, and **Shift+Enter** or **Shift+Spacebar** to finish. For **Text**, click to place it, then type your text; press **Shift+Enter** to add a line. Click on the map outside the text to apply your changes and finish the feature; you do not need to press **Enter**.
 - **Crosshair** (keyboard navigation): Press **Enter** or **Spacebar** to place a vertex at the crosshair position. Press **Shift+Enter** or **Shift+Spacebar** to finish the geometry.
 
 ## Editing Mode
 
-Activate editing mode by clicking the **Edit** button or pressing **Alt+E**. In editing mode:
+Activate editing mode by clicking the **Edit** button or, when shortcuts are enabled, pressing **E**. In editing mode:
 
 An on-map hint explains how to select a geometry and use its editing handles.
 
@@ -212,7 +212,8 @@ When the crosshair is active, the drawing tools provide enhanced keyboard contro
 
 - **LineString, Polygon**: Press **Enter**/**Spacebar** for each vertex, then **Shift+Enter**/**Shift+Spacebar** to finish.
 - **Circle, Rectangle, Star**: Press **Enter**/**Spacebar** to set the first coordinate (center or corner). A marker appears. Press **Enter**/**Spacebar** again to set the second coordinate, completing the geometry automatically.
-- **Point, Text**: Press **Enter**/**Spacebar** once to place the feature.
+- **Point**: Press **Enter**/**Spacebar** once to place the feature.
+- **Text**: Press **Enter**/**Spacebar** to place the text and open its editor. Type your text and press **Shift+Enter** to add a line. Press **Enter** to finish entering the text (you can then move or resize it), then **Esc** to finish the feature. Pressing **Esc** before **Enter** keeps the default text.
 - **Text features**: Default to horizontal orientation when created via keyboard.
 
 Press **Esc** to cancel a sketch or a pending first coordinate. Press **Esc** again, with nothing left to cancel, to return focus to the **Toggle Drawing** button.
@@ -323,7 +324,7 @@ The geolocator component functions to allow users to search for places in Canada
 
 - each search result consists of: location name (with keyword highlighted), location province, and location category (lake, city, town, etc.)
 - click on any individual result to mark its coordinates and zoom the map to center around this location
-- Use Tab and Shift+Tab to move through the search controls and results, then press Enter to zoom to the focused location.
+- Keyboard users can use Tab and Shift+Tab to move through the search controls and results, then press Enter to zoom to the focused location.
 
 **FSA search**: A **forward sortation area (FSA)** is a way to designate a geographical area based on the first three characters in a Canadian postal code. All postal codes that start with the same three characters are considered an **FSA**.
 
@@ -416,7 +417,7 @@ When a layer has multiple symbols, you can toggle visibility for individual item
 | <img src="{{assetsURL}}/img/guide/layers/scaleVisible.svg" alt="An icon representing the Zoom to visible scale function" /> | Zoom to visibile scale | Zoom to the visible scale of the layer, moving the map may be necessary to locate features. _Note: Only available when layer is out of zoom_. |
 | <img src="{{assetsURL}}/img/guide/footer/view_25.svg" alt="An icon representing the Toggle visibility function" />          | Toggle visibiity       | Toggle the layer visibility.                                                                                                                  |
 | <img src="{{assetsURL}}/img/guide/layers/highlight_60.svg" alt="An icon representing the Highlight function" />             | Highlight              | Brings layer to the top, decreases opacity of other layers and displays layer boundary.                                                       |
-| <img src="{{assetsURL}}/img/guide/layers/zoom_60.svg" alt="An icon representing the Zoom to layer boundary function" />     | Zoom to layer boundary | Pans and zooms the map so that the layer boundary is in view.                                                                                 |
+| <img src="{{assetsURL}}/img/guide/layers/zoom_60.svg" alt="An icon representing the Zoom to layer boundary function" />     | Zoom to layer boundary | Pans and zooms the map so that the layer boundary is in view. _Note: Unavailable immediately after use, until the map view or zoom target changes_. |
 
 _Note: When the layer is hidden, functions affecting the layer on the map will be disabled, and the layer text will be grey and in italics._
 
@@ -506,7 +507,7 @@ _Note: Some buttons may not be available depending on various factors such as la
 | <img src="{{assetsURL}}/img/guide/layers/time_slider_30.svg" alt="An icon representing the Time Slider function" />   | Access Time Slider panel | Opens the Time Slider panel for this layer, allowing you to visualize temporal data.                                                                                     |
 | <img src="{{assetsURL}}/img/guide/layers/refresh_60.svg" alt="An icon representing the Reset layer function" />       | Reset layer              | Reset the layer to its initial state.                                                                                                                                    |
 | <img src="{{assetsURL}}/img/guide/layers/highlight_60.svg" alt="An icon representing the Highlight layer function" /> | Highlight layer          | Brings layer to the top, decreases opacity of other layers and displays layer boundary.                                                                                  |
-| <img src="{{assetsURL}}/img/guide/layers/zoom_60.svg" alt="An icon representing the Zoom to layer function" />        | Zoom to layer            | Pans and zooms the map so that the layer boundary is in view.                                                                                                            |
+| <img src="{{assetsURL}}/img/guide/layers/zoom_60.svg" alt="An icon representing the Zoom to layer function" />        | Zoom to layer            | Pans and zooms the map so that the layer boundary is in view. _Note: Unavailable immediately after use, until the map view or zoom target changes_.                      |
 | <img src="{{assetsURL}}/img/guide/layers/remove_25.svg" alt="An icon representing the Remove function" />             | Remove                   | Remove the layer from the map.                                                                                                                                           |
 | Slider                                                                                                                | Opacity                  | Slider to increase/decrease layer opacity.                                                                                                                               |
 

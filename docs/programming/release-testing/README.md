@@ -29,7 +29,7 @@ in the plan and change their Auto flag to `A`, so readers can still find the cov
 automation candidates in `27-automation-candidates.md`, which stays last in the plan.
 
 Summarize completed test, page, configuration, and infrastructure changes in the release candidate
-tracker. Update its count tables when the underlying totals change.
+tracker without recording test totals.
 
 ### Release candidate maintenance
 
@@ -57,7 +57,7 @@ Archive and reset the tracker when the team starts a new release cycle, not duri
 
 1. Confirm the completed version, next version, and archive destination. A versioned file such as `RELEASE-CANDIDATE-v2.3.0.md` beside the active tracker is suitable; do not overwrite an existing archive.
 2. Preserve the completed tracker in the archive before changing the active file.
-3. Create a fresh `RELEASE-CANDIDATE.md` with the next version and the same reusable instructions/category structure, but no prior-cycle entries or stale counts.
+3. Create a fresh `RELEASE-CANDIDATE.md` with the next version and the same reusable instructions/category structure, but no prior-cycle entries or test totals.
 4. Verify the archive retains the completed contents and the fresh tracker is ready for new entries. Link the archive from this guide so developers can find past release cycles.
 
 ### Maintaining automated coverage and counts
@@ -153,7 +153,7 @@ Each release gets its own issue. Previous release test results are preserved as 
 | 10  | [10-details.md](10-details.md)                                 | Details panel, highlighting, navigation, summary                      | 15 min       | 28 (8/0/20)          |
 | 11  | [11-data-table.md](11-data-table.md)                           | Data table, filtering, columns, density, export                       | 20 min       | 47 (2/8/37)          |
 | 12  | [12-view-settings.md](12-view-settings.md)                     | Zoom constraints, extent override, rotation disabled                  | 10 min       | 16 (4/2/10)          |
-| 13  | [13-projection.md](13-projection.md)                           | Geometry, table, north pole on projection switch                      | 10 min       | 10 (1/0/9)           |
+| 13  | [13-projection.md](13-projection.md)                           | Geometry, table, north pole on projection switch                      | 10 min       | 11 (1/0/10)          |
 | 14  | [14-map-info.md](14-map-info.md)                               | Map info bar, attribution, tooltips                                   | 5 min        | 9 (0/0/9)            |
 | 15  | [15-export.md](15-export.md)                                   | Export modal, options, edge cases, formats                            | 15 min       | 27 (0/0/27)          |
 | 16  | [16-initial-settings.md](16-initial-settings.md)               | Initial controls, states, cascading, filters, combos                  | 20 min       | 52 (29/16/7)         |
@@ -161,7 +161,7 @@ Each release gets its own issue. Previous release test results are preserved as 
 | 17b | [17b-package-geochart.md](17b-package-geochart.md)             | Geochart, all chart types, slider/stepper                             | 10 min       | 11 (0/0/11)          |
 | 17c | [17c-package-swiper.md](17c-package-swiper.md)                 | Swiper, add/remove layers, orientation, rotation, resize, interactive | 15 min       | 20 (3/7/10)          |
 | 17d | [17d-package-panels.md](17d-package-panels.md)                 | About, AOI, Custom Legend, STAC Browser panels                        | 15 min       | 31 (0/4/27)          |
-| 17e | [17e-package-drawer.md](17e-package-drawer.md)                 | Drawing tools, edit, snap, export/import                              | 25 min       | 41 (0/3/38)          |
+| 17e | [17e-package-drawer.md](17e-package-drawer.md)                 | Drawing tools, edit, snap, export/import                              | 25 min       | 45 (0/3/42)          |
 | 18  | [18-global-settings.md](18-global-settings.md)                 | Coord info, theme, highlight color, date mode, URLs                   | 15 min       | 22 (0/8/14)          |
 | 19  | [19-integration-flows.md](19-integration-flows.md)             | Multi-step workflows and cross-panel interactions                     | 25 min       | 18 (0/7/11)          |
 | 19b | [19b-store-verification.md](19b-store-verification.md)         | Zustand store state assertions (automation candidates)                | 10 min       | 13 (0/13/0)          |

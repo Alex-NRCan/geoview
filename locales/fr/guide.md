@@ -157,16 +157,16 @@ Lorsque le module drawer est activé, les outils de dessin et d'édition de géo
 
 ## Mode dessin
 
-Activez le mode dessin en cliquant sur le bouton **Dessiner** dans la barre de navigation ou en appuyant sur **Alt+D**. Sélectionnez un type de géométrie, puis :
+Activez le mode dessin en cliquant sur le bouton **Dessiner** dans la barre de navigation ou, lorsque les raccourcis sont activés, en appuyant sur **D**. Sélectionnez un type de géométrie, puis :
 
 Une indication sur la carte explique les étapes pour chaque géométrie, y compris la deuxième coordonnée des cercles, rectangles et étoiles. Lorsque la navigation au clavier est activée, l'indication présente les étapes au clavier, en commençant par **Ctrl+M** pour focaliser la carte.
 
-- **Souris** : Cliquez sur la carte pour placer des sommets. Double-cliquez pour terminer les géométries multi-sommets (lignes, polygones). Après le premier clic, vous pouvez aussi appuyer sur **Entrée** ou **Barre d'espace** pour placer un sommet à la position du pointeur de la souris, et sur **Maj.+Entrée** ou **Maj.+Barre d'espace** pour terminer.
+- **Souris** : Cliquez sur la carte pour placer des sommets. Double-cliquez pour terminer les géométries multi-sommets (lignes, polygones). Après le premier clic, vous pouvez aussi appuyer sur **Entrée** ou **Barre d'espace** pour placer un sommet à la position du pointeur de la souris, et sur **Maj.+Entrée** ou **Maj.+Barre d'espace** pour terminer. Pour le **Texte**, cliquez pour le placer, puis saisissez votre texte ; appuyez sur **Maj.+Entrée** pour ajouter une ligne. Cliquez sur la carte en dehors du texte pour appliquer vos modifications et terminer l'élément ; il n'est pas nécessaire d'appuyer sur **Entrée**.
 - **Pointeur en croix** (navigation au clavier) : Appuyez sur **Entrée** ou **Barre d'espace** pour placer un sommet à la position du pointeur en croix. Appuyez sur **Maj.+Entrée** ou **Maj.+Barre d'espace** pour terminer la géométrie.
 
 ## Mode édition
 
-Activez le mode édition en cliquant sur le bouton **Éditer** ou en appuyant sur **Alt+E**. En mode édition :
+Activez le mode édition en cliquant sur le bouton **Éditer** ou, lorsque les raccourcis sont activés, en appuyant sur **E**. En mode édition :
 
 Une indication sur la carte explique comment sélectionner une géométrie et utiliser ses poignées de modification.
 
@@ -212,7 +212,8 @@ Lorsque le pointeur en croix est actif, les outils de dessin offrent un contrôl
 
 - **Ligne, Polygone** : Appuyez sur **Entrée**/**Barre d'espace** pour chaque sommet, puis **Maj.+Entrée**/**Maj.+Barre d'espace** pour terminer.
 - **Cercle, Rectangle, Étoile** : Appuyez sur **Entrée**/**Barre d'espace** pour définir la première coordonnée (centre ou coin). Un marqueur apparaît. Appuyez à nouveau sur **Entrée**/**Barre d'espace** pour définir la deuxième coordonnée, complétant automatiquement la géométrie.
-- **Point, Texte** : Appuyez une fois sur **Entrée**/**Barre d'espace** pour placer l'élément.
+- **Point** : Appuyez une fois sur **Entrée**/**Barre d'espace** pour placer l'élément.
+- **Texte** : Appuyez sur **Entrée**/**Barre d'espace** pour placer le texte et ouvrir son éditeur. Saisissez votre texte et appuyez sur **Maj.+Entrée** pour ajouter une ligne. Appuyez sur **Entrée** pour terminer la saisie (vous pouvez ensuite déplacer ou redimensionner le texte), puis sur **Échap** pour terminer l'élément. Appuyer sur **Échap** avant **Entrée** conserve le texte par défaut.
 - **Éléments textuels** : Par défaut horizontaux lors de la création au clavier.
 
 Appuyez sur **Échap** pour annuler un tracé ou une première coordonnée en attente. Appuyez de nouveau sur **Échap**, lorsqu'il n'y a plus rien à annuler, pour ramener le focus sur le bouton **Basculer le dessin**.
@@ -322,7 +323,7 @@ Permet de rechercher des endroits au Canada. Si vous cliquez sur l'icône de gé
 
 - Pour chaque résultat, vous voyez le nom (mot clé en gras), la province et la catégorie (lac, ville, village, etc.) de l’emplacement.
 - Si vous cliquez sur un résultat, ses coordonnées s’afficheront, et un zoom sera fait sur la carte à cet endroit.
-- Utilisez Tab et Maj+Tab pour parcourir les commandes de recherche et les résultats, puis appuyez sur Entrée pour zoomer sur l’emplacement ciblé.
+- Pour les utilisateurs utilisant le clavier: Utilisez Tab et Maj+Tab pour parcourir les commandes de recherche et les résultats, puis appuyez sur Entrée pour zoomer sur l’emplacement ciblé.
 
 **Recherche par RTA :** La **région de tri d’acheminement (RTA)** est un moyen de désigner une zone géographique avec les trois premiers caractères du code postal canadien. Tous les codes postaux ayant les trois mêmes premiers caractères constituent une **RTA**.
 
@@ -415,7 +416,7 @@ Lorsqu'une couche comporte plusieurs symboles, vous pouvez activer ou désactive
 | <img src="{{assetsURL}}/img/guide/layers/scaleVisible.svg" alt="Une icône représentant la fonction « Zoom sur l'échelle visible »" />    | Zoom sur l'échelle visible         | Zoom sur l'échelle visible de la couche, un déplacement de la carte peut être nécessaire pour localiser les éléments. _N.B. : Seulement disponible quand la couche est hors zoom_. |
 | <img src="{{assetsURL}}/img/guide/footer/view_25.svg" alt="Une icône représentant la fonction « Basculer la visibilité »" />             | Basculer la visibilité             | Basculer la visibilité de la couche.                                                                                                                                               |
 | <img src="{{assetsURL}}/img/guide/layers/highlight_60.svg" alt="Une icône représentant la fonction « Couche mise en évidence »" />       | Couche mise en évidence            | Place la couche au premier plan, diminue l'opacité des autres couches et affiche le périmètre de la couche.                                                                        |
-| <img src="{{assetsURL}}/img/guide/layers/zoom_60.svg" alt="Une icône représentant la fonction « Zoom sur le périmètre de la couche »" /> | Zoom sur le périmètre de la couche | Déplace la carte et fait un zoom pour que le périmètre de la couche soit visible.                                                                                                  |
+| <img src="{{assetsURL}}/img/guide/layers/zoom_60.svg" alt="Une icône représentant la fonction « Zoom sur le périmètre de la couche »" /> | Zoom sur le périmètre de la couche | Déplace la carte et fait un zoom pour que le périmètre de la couche soit visible. _N.B. : Indisponible immédiatement après utilisation, jusqu'à ce que la vue de la carte ou la cible du zoom change_. |
 
 _N.B. : Lorsque la couche est cachée, les fonctions affectant la couche sur la carte sont désactivées et le texte de la couche est gris et en italique._
 
@@ -505,7 +506,7 @@ _N.B. : Les boutons accessibles dépendent de plusieurs facteurs, comme le type 
 | <img src="{{assetsURL}}/img/guide/layers/time_slider_30.svg" alt="Une icône représentant la fonction « Curseur Temporel »" />      | Accéder au panneau Curseur Temporel | Ouvre le panneau Curseur Temporel pour cette couche, vous permettant de visualiser les données temporelles.                                                                                 |
 | <img src="{{assetsURL}}/img/guide/layers/refresh_60.svg" alt="Une icône représentant la fonction « Réinitialiser la couche »" />   | Réinitialiser la couche             | Réinitialiser la couche dans sont état initial.                                                                                                                                             |
 | <img src="{{assetsURL}}/img/guide/layers/highlight_60.svg" alt="Une icône représentant la fonction « Couche mise en évidence »" /> | Couche mise en évidence             | Place la couche au premier plan, diminue l'opacité des autres couches et affiche le périmètre de la couche.                                                                                 |
-| <img src="{{assetsURL}}/img/guide/layers/zoom_60.svg" alt="Une icône représentant la fonction « Zoom sur la couche »" />           | Zoom sur la couche                  | Déplace la carte et fait un zoom pour que le périmètre de la couche soit visible.                                                                                                           |
+| <img src="{{assetsURL}}/img/guide/layers/zoom_60.svg" alt="Une icône représentant la fonction « Zoom sur la couche »" />           | Zoom sur la couche                  | Déplace la carte et fait un zoom pour que le périmètre de la couche soit visible. _N.B. : Indisponible immédiatement après utilisation, jusqu'à ce que la vue de la carte ou la cible du zoom change_. |
 | <img src="{{assetsURL}}/img/guide/layers/remove_25.svg" alt="Une icône représentant la fonction Retirer" />                        | Retirer                             | Retirer cette couche de la carte.                                                                                                                                                           |
 | Curseur                                                                                                                            | Opacité                             | Curseur permettant d'augmenter ou de diminuer l'opacité de la couche.                                                                                                                       |
 
