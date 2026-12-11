@@ -887,7 +887,8 @@ its expected error. Finalizers restore the host width, map target, and usable vi
 | ------------------------------------------- | ---- | --------------------------------------------------------------------- |
 | `testOverviewMapPresent`                    | test | Test overview map is present when configured in components            |
 | `testOverviewMapAbsent`                     | test | Test overview map is absent when not in components                    |
-| `testOverviewMapHideOnZoom`                 | test | Test overview map hideOnZoom hides at low zoom, shows above threshold |
+| `testOverviewMapHideOnZoom`                 | test | Verify visibility below, above, and at the exclusive zoom threshold   |
+| `testOverviewMapProjectionAndExtent`        | test | Verify overview basemap and extent indicator across projections       |
 | `testOverviewMapHideOnZoomWithReprojection` | test | Test overview map hideOnZoom with reprojection preserves visibility   |
 
 #### 3.2.6 North Arrow

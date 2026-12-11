@@ -139,6 +139,9 @@ Source boundaries most likely to produce misleading tests:
   Simulated resizes and cleanup must pair `View.setViewportSize()` with `Map.setSize()`: the latter alone
   does not update the View's fit viewport. A stale fullscreen viewport can make later Geolocator fits zoom
   too tightly even when `map.getSize()` reports the restored size.
+- [Overview extent checks](../../docs/programming/release-testing/06-overview-map.md#projection-switch) render both
+  OpenLayers maps synchronously and compare indicator bounds relative to the overview target. Inactive test-page tabs
+  are positioned offscreen, so absolute viewport coordinates do not establish indicator correctness.
 - Share URL tests use enabled Map 4 in the map-functions suite and disabled Map 6 in its own map-config suite.
   Share dialogs are body portals with a
   shared title ID, so modal tests run after page exclusivity and retain their dialog for Cancel/exit cleanup.

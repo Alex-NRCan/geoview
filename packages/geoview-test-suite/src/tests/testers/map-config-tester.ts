@@ -2,6 +2,7 @@ import type { Coordinate } from 'ol/coordinate';
 import { toDegrees } from 'ol/math';
 import DragRotate from 'ol/interaction/DragRotate';
 import PinchRotate from 'ol/interaction/PinchRotate';
+import VectorTileLayer from 'ol/layer/VectorTile';
 
 import { TestConstants } from './constants';
 import { Test } from '../core/test';
@@ -1519,58 +1520,112 @@ export class MapConfigTester extends GVAbstractTester {
    *
    * @returns A promise that resolves when the test completes
    */
-  testOverviewMapHideOnZoom(): Promise<Test> {
+  testOverviewMapHideOnZoom(): Promise<Test<OverviewZoomResult>> {
     const mapId = this.getMapId();
 
-    return this.test(
+    return this.test<OverviewZoomResult>(
       'Test overview map hideOnZoom hides at low zoom, shows above threshold',
       async (test) => {
         // Create the mapViewer with overview-map and hideOnZoom=7, initial zoom 4.5
-        const mapViewer = await this.#helperCreateMapConfig(test, mapId, {
+        await this.#helperCreateMapConfig(test, mapId, {
           components: ['overview-map', 'north-arrow'],
           overviewMap: { hideOnZoom: 7 },
         });
-        return mapViewer;
-      },
-      async (test) => {
-        // Verify hideOnZoom config is set to 7
-        test.addStep('Verifying hideOnZoom config is 7...');
-        const overviewMapConfig = getStoreMapConfigOverviewMap(mapId);
-        Test.assertIsDefined('overviewMapConfig', overviewMapConfig);
-        Test.assertIsEqual(overviewMapConfig.hideOnZoom, 7);
 
-        // At initial zoom 4.5, overview map should be hidden (below threshold of 7)
-        // Wait for the overview map useEffect to settle (it sets visibility to false)
+        // The visibility effect may run after map creation; capture each state only after it settles.
         test.addStep('Waiting for overview map to initialize and be hidden at zoom 4.5...');
-        await this.getControllersRegistry().mapController.waitForOverviewMapVisibility(false);
+        const controller = this.getControllersRegistry().mapController;
+        await controller.waitForOverviewMapVisibility(false);
+        const config = getStoreMapConfigOverviewMap(mapId);
+        const low = controller.getOverviewMapVisibility();
 
-        test.addStep('Verifying overview map is hidden at zoom 4.5 (below threshold 7)...');
-        const isVisibleAtLowZoom = this.getControllersRegistry().mapController.getOverviewMapVisibility();
-        Test.assertIsEqual(isVisibleAtLowZoom, false);
-
-        // Zoom to 8 (above threshold)
+        // Cross above the threshold, then return to exactly 7: the boundary is exclusive.
         test.addStep('Zooming to level 8 (above threshold)...');
-        await this.getControllersRegistry().mapController.zoomMap(8, TestConstants.USE_ZOOM_ANIMATION);
+        await controller.zoomMap(8, TestConstants.USE_ZOOM_ANIMATION);
+        await controller.waitForOverviewMapVisibility(true);
+        const high = controller.getOverviewMapVisibility();
+        test.addStep('Zooming to the exact threshold of 7...');
+        await controller.zoomMap(7, TestConstants.USE_ZOOM_ANIMATION);
+        await controller.waitForOverviewMapVisibility(false);
+        const boundary = controller.getOverviewMapVisibility();
+        const boundaryZoom = this.getMapViewer().getView().getZoom();
 
-        // Wait for the React useEffect to update visibility
-        await this.getControllersRegistry().mapController.waitForOverviewMapVisibility(true);
-
-        // Verify overview map is now visible
-        test.addStep('Verifying overview map is visible at zoom 8...');
-        const isVisibleAtHighZoom = this.getControllersRegistry().mapController.getOverviewMapVisibility();
-        Test.assertIsEqual(isVisibleAtHighZoom, true);
-
-        // Zoom back to 4 (below threshold)
+        // Continue below the boundary to verify the control remains hidden.
         test.addStep('Zooming back to level 4 (below threshold)...');
-        await this.getControllersRegistry().mapController.zoomMap(4, TestConstants.USE_ZOOM_ANIMATION);
+        await controller.zoomMap(4, TestConstants.USE_ZOOM_ANIMATION);
+        return { config, low, high, boundary, boundaryZoom, final: controller.getOverviewMapVisibility() };
+      },
+      (test, result) => {
+        // Visibility is strictly above the configured threshold, including at the exact boundary.
+        test.addStep('Verifying visibility below, above, and exactly at the zoom threshold...');
+        Test.assertIsDefined('overviewMapConfig', result.config);
+        Test.assertIsEqual(result.config.hideOnZoom, 7);
+        Test.assertIsEqual(result.low, false);
+        Test.assertIsEqual(result.high, true);
+        Test.assertIsDefined('boundary zoom', result.boundaryZoom);
+        Test.assertIsEqualWithinTolerance(result.boundaryZoom, 7, 0.001);
+        Test.assertIsEqual(result.boundary, false);
+        Test.assertIsEqual(result.final, false);
+      }
+    );
+  }
 
-        // Wait for visibility to turn false
-        await this.getControllersRegistry().mapController.waitForOverviewMapVisibility(false);
+  /**
+   * Tests overview basemap sources and the extent indicator across supported projections.
+   *
+   * @returns A promise that resolves when the test completes
+   */
+  testOverviewMapProjectionAndExtent(): Promise<Test<OverviewProjectionSnapshot[]>> {
+    return this.test(
+      'Test overview map basemap and extent across supported projections',
+      async (test) => {
+        // A fixed-size fixture gives OpenLayers an extent even when its test-page tab is offscreen.
+        const viewer = await this.#helperCreateMapConfig(test, this.getMapId(), {
+          components: ['overview-map'],
+          overviewMap: { hideOnZoom: 7 },
+        });
+        const controller = this.getControllersRegistry().mapController;
+        await controller.zoomMap(8, TestConstants.USE_ZOOM_ANIMATION);
+        await controller.waitForOverviewMapVisibility(true);
 
-        // Verify overview map is hidden again
-        test.addStep('Verifying overview map is hidden again at zoom 4...');
-        const isVisibleBackToLow = this.getControllersRegistry().mapController.getOverviewMapVisibility();
-        Test.assertIsEqual(isVisibleBackToLow, false);
+        // Capture the original projection and each switched projection, including the return to LCC.
+        const snapshots = [this.#captureOverviewProjection(viewer, 3978)];
+        for (const projection of [3857, 3573, 3978] as const) {
+          test.addStep(`Switching overview map to EPSG:${projection}...`);
+          // Projection changes reload the overview basemap before the controller resolves.
+          // eslint-disable-next-line no-await-in-loop
+          await controller.setProjection(projection);
+          // eslint-disable-next-line no-await-in-loop
+          await controller.waitForOverviewMapVisibility(true);
+
+          // Move the main view so a stale indicator from the preceding projection cannot satisfy the geometry check.
+          const resolution = viewer.getView().getResolution();
+          if (resolution === undefined) throw new TestError(`Map resolution unavailable in EPSG:${projection}`);
+          viewer.getView().adjustCenter([150 * resolution, 50 * resolution]);
+          snapshots.push(this.#captureOverviewProjection(viewer, projection));
+        }
+        return snapshots;
+      },
+      (test, snapshots) => {
+        test.addStep('Verifying projection-specific basemaps and extent indicator bounds...');
+        Test.assertIsArrayLengthEqual(snapshots, 4);
+        snapshots.forEach((snapshot) => {
+          test.addStep(`Verifying EPSG:${snapshot.projection} overview basemap and extent...`);
+          // The overview must use the transport source for this projection, not a stale layer.
+          Test.assertIsEqual(snapshot.actualProjection, snapshot.projection);
+          Test.assertIsEqual(snapshot.visible, true);
+          Test.assertIsEqual(snapshot.layerCount, 1);
+          Test.assertIsEqual(snapshot.sourceProjection, `EPSG:${snapshot.projection}`);
+          Test.assertIsDefined('configured transport URL', snapshot.expectedUrl);
+          Test.assertIsEqual(snapshot.sourceUrl, snapshot.expectedUrl);
+          Test.assertIsEqual(snapshot.tileUrl === snapshot.expectedUrl || snapshot.tileUrl?.startsWith(`${snapshot.expectedUrl}/`), true);
+
+          // Compare all four rendered box edges to the main map extent projected into overview pixels.
+          Test.assertIsDefined('overview extent indicator', snapshot.box);
+          Test.assertIsDefined('expected overview extent', snapshot.expectedBox);
+          Test.assertIsEqual(snapshot.box[2] > snapshot.box[0] && snapshot.box[3] > snapshot.box[1], true);
+          snapshot.box.forEach((value, index) => Test.assertIsEqualWithinTolerance(value, snapshot.expectedBox![index], 1));
+        });
       }
     );
   }
@@ -1580,10 +1635,10 @@ export class MapConfigTester extends GVAbstractTester {
    *
    * @returns A promise that resolves when the test completes
    */
-  testOverviewMapHideOnZoomWithReprojection(): Promise<Test> {
+  testOverviewMapHideOnZoomWithReprojection(): Promise<Test<OverviewFlowResult>> {
     const mapId = this.getMapId();
 
-    return this.test(
+    return this.test<OverviewFlowResult>(
       'Test overview map hideOnZoom with reprojection preserves visibility',
       async (test) => {
         // Create the mapViewer with overview-map, hideOnZoom=7, projection 3978
@@ -1591,68 +1646,56 @@ export class MapConfigTester extends GVAbstractTester {
           components: ['overview-map', 'north-arrow'],
           overviewMap: { hideOnZoom: 7 },
         });
-        return mapViewer;
-      },
-      async (test) => {
-        // Zoom to 8 (above threshold) so overview map is visible
+
+        // Start above the threshold so the projection switch begins with the overview visible.
         test.addStep('Zooming to level 8 (above threshold)...');
-        await this.getControllersRegistry().mapController.zoomMap(8, TestConstants.USE_ZOOM_ANIMATION);
+        const controller = this.getControllersRegistry().mapController;
+        await controller.zoomMap(8, TestConstants.USE_ZOOM_ANIMATION);
+        await controller.waitForOverviewMapVisibility(true);
+        const initialVisible = controller.getOverviewMapVisibility();
 
-        // Wait for overview map to become visible
-        await this.getControllersRegistry().mapController.waitForOverviewMapVisibility(true);
-
-        // Verify overview map is visible at zoom 8
-        test.addStep('Verifying overview map is visible at zoom 8...');
-        const isVisibleBefore = this.getControllersRegistry().mapController.getOverviewMapVisibility();
-        Test.assertIsEqual(isVisibleBefore, true);
-
-        // Reproject to 3857
+        // Capture the actual attached overview source after the WM basemap reload completes.
         test.addStep('Reprojecting to EPSG:3857...');
-        await this.getControllersRegistry().mapController.setProjection(3857);
+        await controller.setProjection(3857);
+        await controller.waitForOverviewMapVisibility(true);
+        const webMercator = this.#captureOverviewProjection(mapViewer, 3857);
 
-        // Wait for overview map visibility to be restored after reprojection
-        await this.getControllersRegistry().mapController.waitForOverviewMapVisibility(true);
-
-        // Verify overview map visibility is restored after reprojection
-        test.addStep('Verifying overview map is visible after reprojection to 3857...');
-        const isVisibleAfterReproject = this.getControllersRegistry().mapController.getOverviewMapVisibility();
-        Test.assertIsEqual(isVisibleAfterReproject, true);
-
-        // Zoom below threshold in 3857
+        // Hide the overview before returning to LCC to exercise restoration of the hidden state.
         test.addStep('Zooming to level 4 in 3857 (below threshold)...');
-        await this.getControllersRegistry().mapController.zoomMap(4, TestConstants.USE_ZOOM_ANIMATION);
-
-        // Wait for visibility to turn false
-        await this.getControllersRegistry().mapController.waitForOverviewMapVisibility(false);
-
-        // Verify overview map is hidden
-        test.addStep('Verifying overview map is hidden at zoom 4 in 3857...');
-        const isVisibleLowIn3857 = this.getControllersRegistry().mapController.getOverviewMapVisibility();
-        Test.assertIsEqual(isVisibleLowIn3857, false);
-
-        // Reproject back to 3978
+        await controller.zoomMap(4, TestConstants.USE_ZOOM_ANIMATION);
+        await controller.waitForOverviewMapVisibility(false);
+        const lowVisible = controller.getOverviewMapVisibility();
         test.addStep('Reprojecting back to EPSG:3978...');
-        await this.getControllersRegistry().mapController.setProjection(3978);
+        await controller.setProjection(3978);
+        await controller.waitForOverviewMapVisibility(false);
+        const returnedVisible = controller.getOverviewMapVisibility();
 
-        // Wait for reprojection to complete — visibility should stay false (was hidden before)
-        await this.getControllersRegistry().mapController.waitForOverviewMapVisibility(false);
-
-        // Verify overview map is still hidden (was hidden before reprojection)
-        test.addStep('Verifying overview map is still hidden after reprojecting back to 3978...');
-        const isVisibleAfterReturn = this.getControllersRegistry().mapController.getOverviewMapVisibility();
-        Test.assertIsEqual(isVisibleAfterReturn, false);
-
-        // Zoom above threshold in 3978
+        // Reveal the control again and inspect its newly loaded LCC source.
         test.addStep('Zooming to level 8 in 3978 (above threshold)...');
-        await this.getControllersRegistry().mapController.zoomMap(8, TestConstants.USE_ZOOM_ANIMATION);
+        await controller.zoomMap(8, TestConstants.USE_ZOOM_ANIMATION);
+        await controller.waitForOverviewMapVisibility(true);
+        const lcc = this.#captureOverviewProjection(mapViewer, 3978);
+        return { initialVisible, webMercator, lowVisible, returnedVisible, lcc };
+      },
+      (test, result) => {
+        // Visibility must follow zoom and survive projection changes in both directions.
+        test.addStep('Verifying visibility throughout the zoom and projection cycle...');
+        Test.assertIsEqual(result.initialVisible, true);
+        Test.assertIsEqual(result.webMercator.visible, true);
+        Test.assertIsEqual(result.lowVisible, false);
+        Test.assertIsEqual(result.returnedVisible, false);
+        Test.assertIsEqual(result.lcc.visible, true);
 
-        // Wait for visibility to turn true
-        await this.getControllersRegistry().mapController.waitForOverviewMapVisibility(true);
-
-        // Verify overview map is visible again
-        test.addStep('Verifying overview map is visible at zoom 8 in 3978...');
-        const isVisibleFinal = this.getControllersRegistry().mapController.getOverviewMapVisibility();
-        Test.assertIsEqual(isVisibleFinal, true);
+        // Check the source actually attached to the control after both projection changes.
+        test.addStep('Verifying the overview basemap after each projection change...');
+        [result.webMercator, result.lcc].forEach((snapshot) => {
+          Test.assertIsEqual(snapshot.actualProjection, snapshot.projection);
+          Test.assertIsEqual(snapshot.layerCount, 1);
+          Test.assertIsEqual(snapshot.sourceProjection, `EPSG:${snapshot.projection}`);
+          Test.assertIsDefined('configured transport URL', snapshot.expectedUrl);
+          Test.assertIsEqual(snapshot.sourceUrl, snapshot.expectedUrl);
+          Test.assertIsEqual(snapshot.tileUrl === snapshot.expectedUrl || snapshot.tileUrl?.startsWith(`${snapshot.expectedUrl}/`), true);
+        });
       }
     );
   }
@@ -3656,10 +3699,88 @@ export class MapConfigTester extends GVAbstractTester {
     };
   }
 
+  /**
+   * Captures the overview layer and indicator geometry after synchronously rendering both maps.
+   *
+   * @param viewer - The test fixture viewer
+   * @param projection - The requested projection
+   * @returns Observed basemap and pixel bounds
+   */
+  #captureOverviewProjection(viewer: MapViewer, projection: TypeValidMapProjectionCodes): OverviewProjectionSnapshot {
+    const control = viewer.basemap.overviewMapCtrl;
+    const overview = control?.getOverviewMap();
+
+    // The control updates the box on render; render both maps without depending on page viewport position.
+    viewer.map.renderSync();
+    overview?.renderSync();
+    viewer.map.renderSync();
+
+    const layers = overview?.getLayers().getArray() ?? [];
+    const layer = layers[0];
+    const source = layer instanceof VectorTileLayer ? layer.getSource() : undefined;
+    const target = overview?.getTargetElement();
+    const boxElement = target?.querySelector('.ol-overviewmap-box');
+    const targetRect = target?.getBoundingClientRect();
+    const boxRect = boxElement?.getBoundingClientRect();
+    const size = viewer.map.getSize();
+    const extent = size ? viewer.getView().calculateExtent(size) : undefined;
+    const topLeft = extent && overview?.getPixelFromCoordinate([extent[0], extent[3]]);
+    const bottomRight = extent && overview?.getPixelFromCoordinate([extent[2], extent[1]]);
+
+    return {
+      projection,
+      actualProjection: viewer.getProjectionNumber(),
+      visible: this.getControllersRegistry().mapController.getOverviewMapVisibility(),
+      layerCount: layers.length,
+      sourceProjection: source?.getProjection()?.getCode(),
+      sourceUrl: viewer.basemap.overviewMap?.layers[0]?.url,
+      expectedUrl: viewer.basemap.basemapsList[projection]?.transport?.url,
+      tileUrl: source?.getUrls()?.[0],
+      box:
+        targetRect && boxRect
+          ? [boxRect.left - targetRect.left, boxRect.top - targetRect.top, boxRect.right - targetRect.left, boxRect.bottom - targetRect.top]
+          : undefined,
+      expectedBox: topLeft && bottomRight ? [topLeft[0], topLeft[1], bottomRight[0], bottomRight[1]] : undefined,
+    };
+  }
+
   // #endregion PRIVATE METHODS
 }
 
 // #region TYPES AND INTERFACES
+
+/** Visibility observations around the configured overview-map zoom threshold. */
+type OverviewZoomResult = {
+  config: ReturnType<typeof getStoreMapConfigOverviewMap>;
+  low: boolean;
+  high: boolean;
+  boundary: boolean;
+  boundaryZoom: number | undefined;
+  final: boolean;
+};
+
+/** Overview basemap and extent indicator observations for one projection. */
+type OverviewProjectionSnapshot = {
+  projection: TypeValidMapProjectionCodes;
+  actualProjection: number;
+  visible: boolean;
+  layerCount: number;
+  sourceProjection?: string;
+  sourceUrl?: string;
+  expectedUrl?: string;
+  tileUrl?: string;
+  box?: number[];
+  expectedBox?: number[];
+};
+
+/** Overview visibility and basemap observations throughout a zoom/projection cycle. */
+type OverviewFlowResult = {
+  initialVisible: boolean;
+  webMercator: OverviewProjectionSnapshot;
+  lowVisible: boolean;
+  returnedVisible: boolean;
+  lcc: OverviewProjectionSnapshot;
+};
 
 /** Navigation observations after duplicate panel configuration is normalized. */
 type DuplicatePanelNavigationResult = {

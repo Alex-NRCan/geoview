@@ -64,7 +64,8 @@ export class GVTestSuiteMapConfig extends GVAbstractTestSuite {
       <b>Coordinate info and initial click</b> — Check disabled-by-default state, visible/hidden switch and initialized layer for all
       combinations; enable, disable and re-enable before the first click, then query coordinates. Verify initial clicks process
       without trapping focus and preserve a configured selected tab<br/>
-      <b>Components</b> — Check overview-map presence and absence, hiding below zoom 7 and showing above it across reprojections;
+      <b>Components</b> — Check overview-map presence and absence, the exclusive zoom 7 threshold, projection-specific basemaps and extent
+      indicators in LCC, Web Mercator and North Pole LAEA, and visibility across reprojections;
       check north-arrow configuration, store state and rendered SVG<br/>
       <b>Initial layer settings</b> — Verify all-false controls retain feature-info registrations; compare visible, opacity,
       queryable and hoverable states in runtime/store. Enabled query/hover controls can coexist with disabled states and registrations.
@@ -87,7 +88,7 @@ export class GVTestSuiteMapConfig extends GVAbstractTestSuite {
    * @returns The number of active full-suite tester calls, excluding debug-only calls
    */
   override getTestsTotalFinal(): number {
-    return 76;
+    return 77;
   }
 
   /**
@@ -199,6 +200,9 @@ export class GVTestSuiteMapConfig extends GVAbstractTestSuite {
 
     // Test overview map hideOnZoom behavior
     await this.#mapConfigTester.testOverviewMapHideOnZoom();
+
+    // Test overview basemap and extent indicator across supported projections
+    await this.#mapConfigTester.testOverviewMapProjectionAndExtent();
 
     // Test overview map hideOnZoom with reprojection
     await this.#mapConfigTester.testOverviewMapHideOnZoomWithReprojection();
