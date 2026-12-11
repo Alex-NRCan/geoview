@@ -14,7 +14,7 @@ Legend panel behavior and interactions. The Legend panel is available via appBar
 | ----------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ----------- | ---- |
 | All layers listed | All config layers appear in legend | 1. On Map 1, open the Legend panel in the app bar                                                           | All layers from the config appear in the legend panel      | — | M |
 | Layer icons       | Correct icon per layer type        | 1. On Map 1, inspect each layer entry in the legend                                                         | Each layer displays its correct icon/symbol                | — | M |
-| Group layers      | Groups expandable/collapsible      | 1. On Map 1, click the expand arrow on a group layer (GeoCore with sublayers)<br>2. Click again to collapse | Group expands to show child layers, collapses to hide them | — | M |
+| Group layers      | Groups expandable/collapsible      | 1. On Map 1, click the expand arrow on a group layer (GeoCore with sublayers)<br>2. Click again to collapse | Group expands to show child layers, collapses to hide them | `suite-layer-functions` / `testLegendGroupControls` (GeoJSON group fixture) | A |
 
 ## Loading Status
 
@@ -42,9 +42,9 @@ The ToggleAll component provides two controls at the top of the legend: an eye i
 
 | Test             | Description                 | Steps                                                          | Expected Result                                                                                     | Implemented | Auto |
 | ---------------- | --------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------- | ---- |
-| Toggle layer off | Single layer hides on map   | 1. On Map 1, click the visibility (eye) icon for a layer       | Layer disappears from the map; icon shows hidden state                                              | — | C |
-| Toggle layer on  | Single layer shows on map   | 1. On Map 1, click the visibility icon again                   | Layer reappears on the map; icon shows visible state                                                | — | C |
-| Toggle group off | Group hides children on map | 1. On Map 1, toggle a group layer (GeoCore with sublayers) off | All children hidden on map, but show greyed out in legend with their own visibility state preserved | — | M |
+| Toggle layer off | Single layer hides on map   | 1. On Map 1, click the visibility (eye) icon for a layer       | Layer disappears from the map; icon shows hidden state                                              | `suite-layer-functions` / `testLegendLayerVisibility` | A |
+| Toggle layer on  | Single layer shows on map   | 1. On Map 1, click the visibility icon again                   | Layer reappears on the map; icon shows visible state                                                | `suite-layer-functions` / `testLegendLayerVisibility` | A |
+| Toggle group off | Group hides children on map | 1. On Map 1, toggle a group layer (GeoCore with sublayers) off | All children hidden on map, but show greyed out in legend with their own visibility state preserved | `suite-layer-functions` / `testLegendGroupControls` (partial: one child; no rendered-pixel check) | M |
 
 ## Full Screen & ESC
 
@@ -58,7 +58,7 @@ The ToggleAll component provides two controls at the top of the legend: an eye i
 
 | Test                     | Description                    | Steps                                                                                              | Expected Result                                                                                          | Implemented | Auto |
 | ------------------------ | ------------------------------ | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------- | ---- |
-| Legend → Layers shortcut | Opens Layers panel for layer   | 1. On Map 1, click the Layers icon button on a layer in the legend                                 | Layers panel opens with that layer selected                                                              | — | M |
+| Legend → Layers shortcut | Opens Layers panel for layer   | 1. On Map 1, click the Layers icon button on a layer in the legend                                 | Layers panel opens with that layer selected                                                              | `suite-layer-functions` / `testLegendToLayersShortcut` | A |
 | Highlight layer          | Opacity boost on map           | 1. On Map 1, click the highlight button on a layer<br>2. Click again to remove                     | Layer features are visually highlighted on the map (opacity boost); clicking again removes the highlight | — | M |
 | Zoom to layer extent     | Map zooms to layer bounds      | 1. On Map 1, click the zoom-to-extent button on a layer<br>2. Check the button, then pan/zoom the map and click it again | Map zooms to that layer's geographic extent; the button is unavailable (`aria-disabled`) right after, until the map view or selected layer changes, then becomes available again (#3332) | — | C |
 | Zoom to visible scale    | Zooms to layer's visible range | 1. On Map 1, zoom out until a layer shows "out of visible range"<br>2. Click the scale icon button | Map zooms to a level within the layer's min/max scale range                                              | — | M |
