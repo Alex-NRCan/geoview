@@ -8,28 +8,28 @@ Overview map behavior, hide on zoom, and projection switch. The overview map is 
 
 ## Presence
 
-| Test                 | Description                    | Steps                                                 | Expected Result                               | Auto |
-| -------------------- | ------------------------------ | ----------------------------------------------------- | --------------------------------------------- | ---- |
-| Overview map visible | Appears when enabled in config | 1. Check Map 1 (has `overview-map` in `components`)   | Overview map appears in the corner of the map | A    |
-| Overview map absent  | Does not appear when omitted   | 1. Check Map 2 (omits `overview-map` from components) | No overview map is displayed                  | A    |
+| Test                 | Description                    | Steps                                                 | Expected Result                               | Implemented | Auto |
+| -------------------- | ------------------------------ | ----------------------------------------------------- | --------------------------------------------- | ----------- | ---- |
+| Overview map visible | Appears when enabled in config | 1. Check Map 1 (has `overview-map` in `components`)   | Overview map appears in the corner of the map | `suite-map-config` / `testOverviewMapPresent` | A |
+| Overview map absent  | Does not appear when omitted   | 1. Check Map 2 (omits `overview-map` from components) | No overview map is displayed                  | `suite-map-config` / `testOverviewMapAbsent` | A |
 
 ## Hide on Zoom
 
-| Test                 | Description                         | Steps                                                   | Expected Result                                       | Auto |
-| -------------------- | ----------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- | ---- |
-| Hide when zoomed out | Overview hides below threshold      | 1. On Map 1, zoom out past zoom level 7                 | Overview map disappears                               | A    |
-| Show when zoomed in  | Overview reappears above threshold  | 1. Zoom back in above level 7                           | Overview map reappears                                | A    |
-| Threshold boundary   | Correct behavior at exact threshold | 1. On Map 1, zoom to exactly level 7 using zoom buttons | Overview map is hidden at 7 and visible only above it | A    |
+| Test                 | Description                         | Steps                                                   | Expected Result                                       | Implemented | Auto |
+| -------------------- | ----------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- | ----------- | ---- |
+| Hide when zoomed out | Overview hides below threshold      | 1. On Map 1, zoom out past zoom level 7                 | Overview map disappears                               | `suite-map-config` / `testOverviewMapHideOnZoom` | A |
+| Show when zoomed in  | Overview reappears above threshold  | 1. Zoom back in above level 7                           | Overview map reappears                                | `suite-map-config` / `testOverviewMapHideOnZoom` | A |
+| Threshold boundary   | Correct behavior at exact threshold | 1. On Map 1, zoom to exactly level 7 using zoom buttons | Overview map is hidden at 7 and visible only above it | `suite-map-config` / `testOverviewMapHideOnZoom` | A |
 
 ## Projection Switch
 
-| Test                          | Description                           | Steps                                                        | Expected Result                                                        | Auto |
-| ----------------------------- | ------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- | ---- |
-| Overview map switches basemap | Basemap updates on projection change  | 1. On Map 1, switch projection (LCC → WM → North Pole LAEA)  | Overview map updates its basemap to match the new projection           | A    |
-| Overview map extent           | Extent indicator correct after switch | 1. After switching projection, check the overview map extent | Overview map shows the correct extent indicator for the new projection | A    |
+| Test                          | Description                           | Steps                                                        | Expected Result                                                        | Implemented | Auto |
+| ----------------------------- | ------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------- | ---- |
+| Overview map switches basemap | Basemap updates on projection change  | 1. On Map 1, switch projection (LCC → WM → North Pole LAEA)  | Overview map updates its basemap to match the new projection           | `suite-map-config` / `testOverviewMapProjectionAndExtent` | A |
+| Overview map extent           | Extent indicator correct after switch | 1. After switching projection, check the overview map extent | Overview map shows the correct extent indicator for the new projection | `suite-map-config` / `testOverviewMapProjectionAndExtent` | A |
 
 ## Combined: Hide on Zoom + Projection Switch
 
-| Test      | Description                          | Steps                                                                                                                                                                                                                 | Expected Result                                                                                 | Auto |
-| --------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---- |
-| Full flow | Hide/show persists across projection | 1. On Map 1, start zoomed in above 7 (overview visible)<br>2. Switch to WM<br>3. Verify overview visible with correct basemap<br>4. Zoom out below level 7 in WM<br>5. Verify overview hides<br>6. Switch back to LCC | Overview map shows/hides correctly across projection switches, basemap updates match projection | A    |
+| Test      | Description                          | Steps                                                                                                                                                                                                                 | Expected Result                                                                                 | Implemented | Auto |
+| --------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------- | ---- |
+| Full flow | Hide/show persists across projection | 1. On Map 1, start zoomed in above 7 (overview visible)<br>2. Switch to WM<br>3. Verify overview visible with correct basemap<br>4. Zoom out below level 7 in WM<br>5. Verify overview hides<br>6. Switch back to LCC | Overview map shows/hides correctly across projection switches, basemap updates match projection | `suite-map-config` / `testOverviewMapHideOnZoomWithReprojection` | A |

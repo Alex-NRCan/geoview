@@ -81,7 +81,12 @@ Get-ChildItem 'docs\programming\release-testing\[0-2]*.md' |
 
 ### Definition and test-page format
 
-Each `##` section uses a table with **Test | Description | Steps | Expected Result | Auto**.
+Each `##` section uses a table with **Test | Description | Steps | Expected Result | Implemented | Auto**.
+The **Implemented** column identifies the suite and test behind an A flag; a dash
+means no automated test is listed. Candidate tables use the same column for known implementations;
+historical references marked for verification are not confirmed coverage. Keep Auto last so the count script continues to work, and note
+any difference between an automated assertion and the manual scenario. See the
+[test catalog](../../app/testing/test-catalog.md) for suite and tester descriptions.
 Separate numbered steps with `<br>`; Auto is M (manual), C (candidate), or A (automated).
 Do not add Status or Issues Found to definitions: pass/fail and issues belong in the tracking issue.
 Use config references such as ``Config: `configs/navigator/demos/XX-name.json` `` and

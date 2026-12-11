@@ -8,11 +8,11 @@ Map rendering, projections, north pole, and north arrow.
 
 ## Projections
 
-| Test                         | Description                          | Steps                                                                                   | Expected Result                                                                                                   | Auto |
-| ---------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---- |
-| 3 projections supported      | Each projection renders correctly    | 1. Check LCC, WM and LAEA views                                                         | Map renders correctly in all three projections                                                                    | A    |
-| Projection switch            | Switching projections re-renders map | 1. Switch between LCC, WM and North Pole LAEA (EPSG:3573) using the projection selector | Map re-renders correctly in each projection                                                                       | A    |
-| Layer rendering after switch | Layers survive projection switch     | 1. Switch projection with a layer loaded                                                | Layer re-renders correctly; see also [08 — Layers](08-layers.md#layer-type-edge-cases) for type-specific behavior | A    |
+| Test                         | Description                          | Steps                                                                                   | Expected Result                                                                                                   | Implemented | Auto |
+| ---------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------- | ---- |
+| 3 projections supported      | Each projection renders correctly    | 1. Check LCC, WM and LAEA views                                                         | Map renders correctly in all three projections                                                                    | `suite-map-functions` / `testProjectionRendering(3978 / 3857 / 3573)` | A |
+| Projection switch            | Switching projections re-renders map | 1. Switch between LCC, WM and North Pole LAEA (EPSG:3573) using the projection selector | Map re-renders correctly in each projection                                                                       | `suite-map-functions` / `testProjectionRendering(3978 / 3857 / 3573)` | A |
+| Layer rendering after switch | Layers survive projection switch     | 1. Switch projection with a layer loaded                                                | Layer re-renders correctly; see also [08 — Layers](08-layers.md#layer-type-edge-cases) for type-specific behavior | `suite-map-functions` / `testProjectionRendering(3978 / 3857 / 3573)` | A |
 
 **Automation:** Map Functions runs `testProjectionRendering(3978 / 3857 / 3573)` sequentially on its
 assigned viewer, selecting each destination from a different projection through the actual navbar.
@@ -24,14 +24,14 @@ Other layer types retain their dedicated checks in [08 — Layers](08-layers.md#
 
 ## North Pole & North Arrow
 
-| Test                            | Description                            | Steps                                                           | Expected Result                                      | Auto |
-| ------------------------------- | -------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------- | ---- |
-| 3978 — North pole visible       | Pole icon shown when visible           | 1. In LCC, zoom out until the pole is inside the viewport       | North pole icon is visible (not the arrow)           | A    |
-| 3978 — Arrow on zoom in         | Arrow appears when pole exits viewport | 1. In LCC, zoom in until the north pole is outside the viewport | North arrow appears pointing toward the pole         | A    |
-| 3978 — Pole returns on zoom out | Pole icon reappears                    | 1. Zoom back out in LCC                                         | North pole icon reappears; arrow disappears          | A    |
-| 3857 — No north pole            | WM cannot display pole                 | 1. Check a Web Mercator view                                    | North pole is never shown                            | A    |
-| 3857 — Arrow always up          | Arrow points up without rotation       | 1. In Web Mercator, check the north arrow without rotation      | Arrow points up (or is hidden if north is always up) | A    |
-| 3573 — No north pole or arrow   | Pole is center of projection           | 1. Check a North Pole LAEA view                                 | Neither north pole icon nor arrow is displayed       | A    |
+| Test                            | Description                            | Steps                                                           | Expected Result                                      | Implemented | Auto |
+| ------------------------------- | -------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------- | ----------- | ---- |
+| 3978 — North pole visible       | Pole icon shown when visible           | 1. In LCC, zoom out until the pole is inside the viewport       | North pole icon is visible (not the arrow)           | `suite-map-functions` / `testNorthPoleAndArrow(3978)` | A |
+| 3978 — Arrow on zoom in         | Arrow appears when pole exits viewport | 1. In LCC, zoom in until the north pole is outside the viewport | North arrow appears pointing toward the pole         | `suite-map-functions` / `testNorthPoleAndArrow(3978)` | A |
+| 3978 — Pole returns on zoom out | Pole icon reappears                    | 1. Zoom back out in LCC                                         | North pole icon reappears; arrow disappears          | `suite-map-functions` / `testNorthPoleAndArrow(3978)` | A |
+| 3857 — No north pole            | WM cannot display pole                 | 1. Check a Web Mercator view                                    | North pole is never shown                            | `suite-map-functions` / `testNorthPoleAndArrow(3857)` | A |
+| 3857 — Arrow always up          | Arrow points up without rotation       | 1. In Web Mercator, check the north arrow without rotation      | Arrow points up (or is hidden if north is always up) | `suite-map-functions` / `testNorthPoleAndArrow(3857)` | A |
+| 3573 — No north pole or arrow   | Pole is center of projection           | 1. Check a North Pole LAEA view                                 | Neither north pole icon nor arrow is displayed       | `suite-map-functions` / `testNorthPoleAndArrow(3573)` | A |
 
 **Automation:** Map Functions runs `testNorthPoleAndArrow(3978 / 3857 / 3573)` sequentially on its
 assigned viewer. It checks rendered LCC pole/arrow transitions and the arrow's screen-space direction,
@@ -41,13 +41,13 @@ visibility for every possible view or testing separate map initializations.
 
 ## Map Rotation
 
-| Test                 | Description                  | Steps                                               | Expected Result                                                                                                     | Auto |
-| -------------------- | ---------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---- |
-| LCC rotation         | North arrow follows rotation | 1. Rotate the map in LCC                            | North arrow updates direction correctly                                                                             | A    |
-| WM rotation          | North arrow follows rotation | 1. Rotate the map in Web Mercator                   | North arrow updates direction correctly                                                                             | A    |
-| Polar rotation       | Map follows rotation         | 1. Rotate the map in North Pole LAEA                | Map rotates correctly; north arrow and pole flag remain hidden                                                      | A    |
-| Rotation reset       | Reset returns to default     | 1. Rotate the map in LCC<br>2. Reset rotation to 0° | Map returns to its default orientation                                                                              | A    |
-| Fix North (LCC only) | Fix North adjusts rotation   | 1. Rotate the map in LCC<br>2. Click "Fix North"    | Map adjusts rotation so north is up in the current view (not necessarily 0° — depends on map center and projection) | A    |
+| Test                 | Description                  | Steps                                               | Expected Result                                                                                                     | Implemented | Auto |
+| -------------------- | ---------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------- | ---- |
+| LCC rotation         | North arrow follows rotation | 1. Rotate the map in LCC                            | North arrow updates direction correctly                                                                             | `suite-map-functions` / `testMapRotation('lcc-arrow')` | A |
+| WM rotation          | North arrow follows rotation | 1. Rotate the map in Web Mercator                   | North arrow updates direction correctly                                                                             | `suite-map-functions` / `testMapRotation('wm-arrow')` | A |
+| Polar rotation       | Map follows rotation         | 1. Rotate the map in North Pole LAEA                | Map rotates correctly; north arrow and pole flag remain hidden                                                      | `suite-map-functions` / `testMapRotation('polar-rotation')` | A |
+| Rotation reset       | Reset returns to default     | 1. Rotate the map in LCC<br>2. Reset rotation to 0° | Map returns to its default orientation                                                                              | `suite-map-functions` / `testMapRotation('reset')` | A |
+| Fix North (LCC only) | Fix North adjusts rotation   | 1. Rotate the map in LCC<br>2. Click "Fix North"    | Map adjusts rotation so north is up in the current view (not necessarily 0° — depends on map center and projection) | `suite-map-functions` / `testMapRotation('fix-north')` | A |
 
 **Automation:** Map Functions rotates its assigned viewer in both directions in LCC and Web Mercator
 and checks the rendered arrow. In EPSG:3573 it checks the view rotation and projected coordinate-to-pixel
@@ -58,15 +58,15 @@ These cases exercise runtime projection switching, not separate map initializati
 
 ## Map Interaction
 
-| Test                   | Description                   | Steps                                                                                                                          | Expected Result                                                                   | Auto |
-| ---------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ---- |
-| Pan                    | Click-drag panning            | 1. Click and drag the map                                                                                                      | Smooth panning                                                                    | A    |
-| Zoom with scroll       | Scroll wheel zoom             | 1. Use the scroll wheel to zoom in/out                                                                                         | Smooth zoom transitions                                                           | A    |
-| Zoom with buttons      | Navbar zoom buttons           | 1. Use the zoom +/- buttons in the navbar                                                                                      | Map zooms in/out                                                                  | A    |
-| Pinch zoom             | Touch device zoom             | 1. (Touch devices) Pinch to zoom the map                                                                                       | Correct zoom behavior                                                             | A    |
-| Touch pan unfocused    | First drag pans, not the page | 1. (Phone) Scroll the page so Map 1 is visible, do not tap the map<br>2. One-finger drag on the map<br>3. Drag outside the map | Step 2 pans the map without scrolling the page; step 3 scrolls the page           | M    |
-| Double-click zoom      | Double-click zooms in         | 1. Double-click the map                                                                                                        | Map zooms in one level around the click point (the point stays under the pointer) | A    |
-| Click marker alignment | Marker at pointer location    | 1. Click on the map<br>2. Observe the click marker position                                                                    | Click marker icon appears exactly at the pointer click location (not offset)      | A    |
+| Test                   | Description                   | Steps                                                                                                                          | Expected Result                                                                   | Implemented | Auto |
+| ---------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ----------- | ---- |
+| Pan                    | Click-drag panning            | 1. Click and drag the map                                                                                                      | Smooth panning                                                                    | `suite-map-functions` / `testMapInteraction('pan')` | A |
+| Zoom with scroll       | Scroll wheel zoom             | 1. Use the scroll wheel to zoom in/out                                                                                         | Smooth zoom transitions                                                           | `suite-map-functions` / `testMapInteraction('scroll-zoom')` | A |
+| Zoom with buttons      | Navbar zoom buttons           | 1. Use the zoom +/- buttons in the navbar                                                                                      | Map zooms in/out                                                                  | `suite-map-functions` / `testMapInteraction('button-zoom')` | A |
+| Pinch zoom             | Touch device zoom             | 1. (Touch devices) Pinch to zoom the map                                                                                       | Correct zoom behavior                                                             | `suite-map-functions` / `testMapInteraction('pinch-zoom')` | A |
+| Touch pan unfocused    | First drag pans, not the page | 1. (Phone) Scroll the page so Map 1 is visible, do not tap the map<br>2. One-finger drag on the map<br>3. Drag outside the map | Step 2 pans the map without scrolling the page; step 3 scrolls the page           | — | M |
+| Double-click zoom      | Double-click zooms in         | 1. Double-click the map                                                                                                        | Map zooms in one level around the click point (the point stays under the pointer) | `suite-map-functions` / `testMapInteraction('double-click')` | A |
+| Click marker alignment | Marker at pointer location    | 1. Click on the map<br>2. Observe the click marker position                                                                    | Click marker icon appears exactly at the pointer click location (not offset)      | `suite-map-functions` / `testMapInteraction('click-marker')` | A |
 
 **Automation:** Map Functions dispatches synthetic pointer, wheel and focus events on its own viewer's
 viewport and checks that the geographic point under the pointer stays under it: mouse drag, wheel
@@ -78,9 +78,9 @@ view and focus.
 
 ## Static Map
 
-| Test           | Description             | Steps                                       | Expected Result                   | Auto |
-| -------------- | ----------------------- | ------------------------------------------- | --------------------------------- | ---- |
-| No interaction | Static map blocks input | 1. On a static map, try panning and zooming | No panning or zooming is possible | A    |
+| Test           | Description             | Steps                                       | Expected Result                   | Implemented | Auto |
+| -------------- | ----------------------- | ------------------------------------------- | --------------------------------- | ----------- | ---- |
+| No interaction | Static map blocks input | 1. On a static map, try panning and zooming | No panning or zooming is possible | `suite-map-config` / `testStaticMapBlocksInput` | A |
 
 **Automation:** Map Config recreates its viewer with `interaction: 'static'`, drags, wheels (focused),
 double-clicks and pinches it, then checks the view is unchanged, every OpenLayers interaction is
